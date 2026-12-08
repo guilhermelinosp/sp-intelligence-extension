@@ -4,7 +4,7 @@
 (function (raiz) {
   'use strict';
   const T = (raiz.TrilhosCrime = raiz.TrilhosCrime || {});
-  const OPACIDADE = 1; // cor sólida, sem transparência
+  const OPACIDADE = 0.45; // translúcido: as ruas do mapa continuam visíveis por baixo; a borda do quarteirão fica nítida
 
   // dados: { grade: {nx, lat0, lon0, passo}, celulas: [{cell, n}], media }
   T.criarQuadras = function criarQuadras(map) {
@@ -34,7 +34,7 @@
         const yDe = (lin) => { let y = yLin.get(lin); if (y === undefined) { y = proj.fromLatLngToDivPixel(new google.maps.LatLng(g.lat0 + lin * s, g.lon0)).y - pNE.y; yLin.set(lin, y); } return y; };
         // Com zoom suficiente, cada quarteirão ganha uma borda fina (demarcação); longe, só a cor.
         const borda = (g.passo * kx) >= 7;
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(60,60,60,0.55)'; ctx.lineWidth = 1;
         ctx.globalAlpha = OPACIDADE;
         for (let c = 0; c < CORES.length; c++) {
           ctx.fillStyle = CORES[c];
