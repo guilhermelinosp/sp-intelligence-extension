@@ -7,10 +7,10 @@
   'use strict';
   const T = (raiz.TrilhosCrime = raiz.TrilhosCrime || {});
   const M = T.metrics;
-  const CHAVE = 'trilhos-crime-config-v3';
+  const CHAVE = 'trilhos-crime-config-v4';
   const MAX_TENTATIVAS = 3;
-  const estado = { ligado: false, modo: 'quadras', nivel: 'municipios', grupos: new Set(['roubos']), periodo: '90d' };
-  try { const s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (s) { Object.assign(estado, { ligado: !!s.ligado, modo: s.modo || estado.modo, nivel: s.nivel || estado.nivel, periodo: s.periodo || estado.periodo }); if (Array.isArray(s.grupos)) estado.grupos = new Set(s.grupos); } } catch (e) {}
+  const estado = { ligado: true, modo: 'quadras', nivel: 'municipios', grupos: new Set(['roubos']), periodo: '90d' };
+  try { const s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (s) { Object.assign(estado, { ligado: s.ligado !== false, modo: s.modo || estado.modo, nivel: s.nivel || estado.nivel, periodo: s.periodo || estado.periodo }); if (Array.isArray(s.grupos)) estado.grupos = new Set(s.grupos); } } catch (e) {}
   const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ ...estado, grupos: [...estado.grupos] })); } catch (e) {} };
 
   let meta = null, painel = null, ativo = null, mapaAlvo = null, gen = 0, seq = 0, tentativas = 0, tRetry = null, selecionadoCd = null, ctxGrade = null, grossa = null, ultimaChaveVisivel = null, tIdle = null;

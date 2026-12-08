@@ -9,7 +9,7 @@ function portaoDeMeta(a) {
   a.T.carregar = (nome) => (nome === 'meta' ? new Promise((res, rej) => pend.push({ res: () => res(real('meta')), rej })) : real(nome));
   return { pend, liberar: async (i) => { pend[i].res(); await esperar(); } };
 }
-const ligarCamada = (a) => a.botao('Desligado').clique();
+const ligarCamada = (a) => { const b = a.botao('Desligado'); if (b) b.clique(); };
 
 test('1. inicialização normal: painel e listeners do mapa', com({}, async (a) => {
   const m = a.criarMapa(); await a.T.camada.iniciar(m); await esperar();
@@ -93,7 +93,7 @@ test('atualização assíncrona (grade) iniciada no mapa antigo não desenha no 
   await a.T.camada.iniciar(A); await esperar();
   const real = a.T.carregar; const pend = [];
   a.T.carregar = (n) => (n === 'grade' ? new Promise((res) => pend.push(() => res(real('grade')))) : real(n));
-  ligarCamada(a); await esperar(); // pede a grade para o mapa A (fica pendente)
+  a.botao('30 dias').clique(); await esperar(); // novo período: pede a grade para o mapa A (fica pendente)
   assert.equal(pend.length, 1);
   await a.T.camada.iniciar(B); await esperar(); // B também pede a grade (pend[1])
   const quadras = () => [...a.ativos].filter((o) => o.dados && o.dados.celulas).length;

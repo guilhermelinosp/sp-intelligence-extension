@@ -3,7 +3,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const { esperar, com } = require('./ambiente.js');
 
-const ligar = async (a) => { a.botao('Desligado').clique(); await esperar(); };
+// A camada já nasce ligada; só liga se estiver desligada.
+const ligar = async (a) => { const b = a.botao('Desligado'); if (b) b.clique(); await esperar(); };
 
 test('a camada inicia, cria o painel e não desenha contornos de bairro (o Google Maps já mostra)', com({ auto: true }, async (a) => {
   a.intervalos.forEach((f) => f()); await esperar();

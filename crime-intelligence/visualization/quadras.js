@@ -32,6 +32,9 @@
         const linIni = Math.max(0, Math.floor((sul - g.lat0) / s)), linFim = Math.floor((norte - g.lat0) / s);
         const yLin = new Map();
         const yDe = (lin) => { let y = yLin.get(lin); if (y === undefined) { y = proj.fromLatLngToDivPixel(new google.maps.LatLng(g.lat0 + lin * s, g.lon0)).y - pNE.y; yLin.set(lin, y); } return y; };
+        // Com zoom suficiente, cada quarteirão ganha uma borda fina (demarcação); longe, só a cor.
+        const borda = (g.passo * kx) >= 7;
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1;
         ctx.globalAlpha = OPACIDADE;
         for (let c = 0; c < CORES.length; c++) {
           ctx.fillStyle = CORES[c];
@@ -40,7 +43,9 @@
             if (col < colIni || col > colFim || lin < linIni || lin > linFim) continue;
             const xa = (g.lon0 + col * s - oeste) * kx, xb = (g.lon0 + (col + 1) * s - oeste) * kx;
             const yb = yDe(lin), ya = yDe(lin + 1); // ya < yb (norte é menor y)
-            ctx.fillRect(Math.floor(xa), Math.floor(ya), Math.max(1, Math.ceil(xb - xa)), Math.max(1, Math.ceil(yb - ya)));
+            const rx = Math.floor(xa), ry = Math.floor(ya), rw = Math.max(1, Math.ceil(xb - xa)), rh = Math.max(1, Math.ceil(yb - ya));
+            ctx.fillRect(rx, ry, rw, rh);
+            if (borda) ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
           }
         }
         ctx.globalAlpha = 1;
