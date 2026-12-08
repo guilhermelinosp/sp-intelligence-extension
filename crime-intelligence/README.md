@@ -16,9 +16,9 @@ tools/crime/                 pipeline offline (Node, sem dependências)
   merge.mjs                  gera os JSON da extensão
 crime-intelligence/
   domain/metrics.js          cálculos puros (janelas, variação, taxa, grade, quantis); roda no navegador e no Node
-  data/*.json                saída do pipeline: meta, municipios, distritos, grade, qualidade
-  bridge.js                  (mundo isolado) lê os JSON e entrega à página por postMessage
-  data-loader.js             (mundo da página) carga sob demanda com cache
+  data/*.json                saída do pipeline: meta, municipios, distritos, grade, qualidade (inspeção e testes)
+  data/base.js               os mesmos dados como script estático (window.__CRIME_BASE__), que a extensão carrega
+  data-loader.js             entrega os dados de base.js às camadas
   visualization/heatmap.js   mapa de calor próprio (OverlayView + canvas)
   visualization/choropleth.js  regiões coloridas por quantis
   visualization/ui.js        painel em Shadow DOM
@@ -26,7 +26,7 @@ crime-intelligence/
   tests/                     node --test crime-intelligence/tests/
 ```
 
-Fluxo: `build-part` (por ano) -> `merge` -> `data/*.json` empacotados -> o painel carrega `meta` ao abrir e `grade`/`municipios`/`distritos` só quando a visualização é usada.
+Fluxo: `build-part` (por ano) -> `merge` -> `data/*.json` + `data/base.js` -> a extensão carrega `base.js` junto com os demais scripts.
 
 Regerar os dados: baixar `SPDadosCriminais_2026.xlsx` para `tools/crime/data/`, depois `node tools/crime/fetch-ibge.mjs && node tools/crime/fetch-distritos.mjs && node tools/crime/build-part.mjs 2026 && node tools/crime/merge.mjs`.
 
@@ -60,14 +60,21 @@ Total, por categoria, por período (30 dias = último mês; 90 dias; 6 meses; 12
 3. **Heatmap próprio** em canvas: os portais não carregam a biblioteca `visualization` do Google (descontinuada).
 4. **Distritos pela coordenada** (ponto-em-polígono), nunca pelo nome do bairro nem pela delegacia. Áreas policiais não são mostradas como bairros.
 5. **Sem taxa quando falta denominador**: distritos não têm população oficial compatível incorporada; taxa só em municípios.
-6. **Carga sob demanda** por ponte isolado/página, para não pesar nas páginas dos portais.
+6. **Dados como script estático** (`base.js`, ~1,7 MB) em vez de `fetch` por ponte entre mundos do navegador: menos partes móveis e sem dependência de permissões de recurso da extensão. Custo: o script é lido em toda página dos portais.
 
 ## Testes
 
-`node --test crime-intelligence/tests/`: classificação, geometria, leitor XLSX (fixture sintética gerada no teste), cálculos do domínio (janelas, variação, taxa, grade, quantis) e integridade dos dados gerados (escopo 2026, 39 municípios, 96 distritos, privacidade, coerência do relatório de qualidade).
+`node --test crime-intelligence/tests/` (38 testes): classificação, geometria, leitor XLSX (fixture sintética gerada no teste), cálculos do domínio (janelas, variação, taxa, grade, quantis), integridade dos dados gerados (escopo 2026, 39 municípios, 96 distritos, privacidade, coerência do relatório de qualidade) e `camada.test.js`, que executa a pilha completa (dados, painel, demarcação, heatmap, regiões) sobre um DOM e um Google Maps simulados.
 
-Não automatizado: renderização do heatmap/regiões e do painel nos portais (precisa de navegador).
+Não automatizado: o desenho nos pixels do navegador (canvas do heatmap, polígonos e rótulos reais do Google Maps) nos portais.
 
 ## Limitações conhecidas
 
 Ver `data/meta.json` (campo `limitacoes`), exibidas no painel. Resumo: subnotificação, últimos meses incompletos, ~um quarto dos registros sem coordenada, só 2026, sem celulares/residência/comércio/intervenção policial, SINESP não integrado, renderização não validada em navegador nesta rodada.
+
+## Alterações da v1.6 (2026-12-08)
+- Modo principal **Quarteirões (índice)**: grade de 0,001° (≈ 110 m), cor sólida pela razão registros ÷ média das células com registro (5 classes). Clique no mapa mostra o quarteirão. O heatmap agrega a mesma grade em 0,005°.
+- Regiões (municípios/distritos) usam a mesma escala: razão à média da área (taxa agregada ou densidade agregada).
+- Removida a demarcação de bairros/municípios (o Google Maps já mostra).
+- Pipeline: datas validadas em `tools/crime/datas.mjs`; descartes contados em `qualidade.json`.
+- Auditoria técnica: `docs/ENGINEERING_AUDIT.md`.

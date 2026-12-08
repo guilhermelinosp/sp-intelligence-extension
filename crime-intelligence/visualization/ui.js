@@ -19,6 +19,7 @@
   .up{color:#b30000}.down{color:#0a6b2d}.neutro{color:#555}
   .bar{display:flex;align-items:center;gap:6px;margin:2px 0}.bar span.n{width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar i{display:block;height:7px;background:#de2d26;border-radius:3px}.bar em{font-style:normal;color:#555}
   .lg{display:flex;gap:0;margin-top:3px}.lg i{flex:1;height:9px}.lgt{display:flex;justify-content:space-between;color:#555;font-size:10px}
+  .it{display:flex;align-items:center;gap:6px;margin:1px 0}.it i{display:block;width:16px;height:10px;border-radius:2px;flex:none}
   .nota{color:#7a4b00;background:#fff6e0;border-radius:6px;padding:4px 6px;margin-top:4px}
   details{padding:7px 10px;border-bottom:1px solid #eee}summary{cursor:pointer;font-weight:700;color:#444}
   details ul{margin:4px 0 0 16px;padding:0}details li{margin:2px 0}
@@ -41,20 +42,17 @@
     sh.append(el('style', { textContent: CSS }));
     const caixa = el('div', { class: 'p' }); sh.append(caixa);
     const secoes = {};
-    const chipsGrupo = {}, chipsPeriodo = {}, btnModo = {}, btnNivel = {}, btnDem = {};
+    const chipsGrupo = {}, chipsPeriodo = {}, btnModo = {}, btnNivel = {};
     const mudou = () => { sincronizar(); op.aoMudar(); };
 
     const toggle = el('button', { on: { click: () => { estado.ligado = !estado.ligado; mudou(); } } });
     caixa.append(el('div', { class: 'h' }, el('b', null, 'Crime Intelligence'), toggle));
 
-    for (const [id, rot] of [['nenhuma', 'Nenhuma'], ['municipios', 'Municípios'], ['distritos', 'Distritos (São Paulo)']]) btnDem[id] = el('button', { on: { click: () => { estado.demarcacao = id; mudou(); } } }, rot);
-    caixa.append(el('div', { class: 's' }, el('div', { class: 't' }, 'Demarcar regiões no mapa'), el('div', { class: 'r' }, btnDem.nenhuma, btnDem.municipios, btnDem.distritos)));
-
     const corpo = el('div'); caixa.append(corpo);
 
     // Visualização
-    for (const [id, rot] of [['heatmap', 'Heatmap'], ['regioes', 'Regiões']]) btnModo[id] = el('button', { on: { click: () => { estado.modo = id; mudou(); } } }, rot);
-    corpo.append(el('div', { class: 's' }, el('div', { class: 't' }, 'Visualização'), el('div', { class: 'r' }, btnModo.heatmap, btnModo.regioes)));
+    for (const [id, rot] of [['quadras', 'Quarteirões (índice)'], ['heatmap', 'Heatmap'], ['regioes', 'Regiões']]) btnModo[id] = el('button', { on: { click: () => { estado.modo = id; mudou(); } } }, rot);
+    corpo.append(el('div', { class: 's' }, el('div', { class: 't' }, 'Visualização'), el('div', { class: 'r' }, btnModo.quadras, btnModo.heatmap, btnModo.regioes)));
     for (const [id, rot] of [['municipios', 'Municípios'], ['distritos', 'Distritos (São Paulo)']]) btnNivel[id] = el('button', { on: { click: () => { estado.nivel = id; mudou(); } } }, rot);
     secoes.nivel = el('div', { class: 's' }, el('div', { class: 't' }, 'Regiões por'), el('div', { class: 'r' }, btnNivel.municipios, btnNivel.distritos));
     corpo.append(secoes.nivel);
@@ -78,8 +76,8 @@
     corpo.append(el('div', { class: 's' }, el('div', { class: 't' }, 'Período (a partir do último mês disponível)'), rp));
 
     // Indicadores, legenda
-    secoes.ind = el('div', { class: 's' }); secoes.leg = el('div', { class: 's' });
-    corpo.append(secoes.ind, secoes.leg);
+    secoes.ind = el('div', { class: 's' }); secoes.leg = el('div', { class: 's' }); secoes.cel = el('div', { class: 'min' });
+    corpo.append(secoes.ind, secoes.leg, secoes.cel);
 
     // Fonte e metodologia
     const f = meta.fontes.find((x) => x.id === 'ssp-sp');
@@ -99,7 +97,6 @@
       corpo.className = estado.ligado ? '' : 'min';
       for (const [id, b] of Object.entries(btnModo)) b.className = estado.modo === id ? 'on' : '';
       for (const [id, b] of Object.entries(btnNivel)) b.className = estado.nivel === id ? 'on' : '';
-      for (const [id, b] of Object.entries(btnDem)) b.className = estado.demarcacao === id ? 'on' : '';
       secoes.nivel.className = estado.modo === 'regioes' ? 's' : 'min';
       for (const [id, b] of Object.entries(chipsGrupo)) b.className = estado.grupos.has(id) ? 'on' : '';
       for (const [id, b] of Object.entries(chipsPeriodo)) b.className = estado.periodo === id ? 'on' : '';
@@ -125,10 +122,17 @@
     function setLegenda(l) {
       const s = secoes.leg; s.replaceChildren();
       if (!l) return;
-      s.append(el('div', { class: 't' }, l.titulo), el('div', { class: 'lg' }, l.cores.map((c) => el('i', { style: `background:${c}` }))), el('div', { class: 'lgt' }, el('span', null, l.min), el('span', null, l.max)));
+      s.append(el('div', { class: 't' }, l.titulo));
+      if (l.itens) for (const it of l.itens) s.append(el('div', { class: 'it' }, el('i', { style: `background:${it.cor}` }), el('span', null, it.texto)));
+      else s.append(el('div', { class: 'lg' }, l.cores.map((c) => el('i', { style: `background:${c}` }))), el('div', { class: 'lgt' }, el('span', null, l.min), el('span', null, l.max)));
       if (l.rodape) s.append(el('div', { style: 'color:#555;margin-top:3px' }, l.rodape));
     }
+    function setCelula(texto) {
+      const s = secoes.cel; s.replaceChildren();
+      if (!texto) { s.className = 'min'; return; }
+      s.className = 's'; s.append(el('div', { class: 't' }, 'Quarteirão clicado'), el('div', null, texto));
+    }
     sincronizar();
-    return { host, setIndicadores, setLegenda, sincronizar };
+    return { host, setIndicadores, setLegenda, setCelula, sincronizar };
   };
 })(globalThis);

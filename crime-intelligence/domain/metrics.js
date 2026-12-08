@@ -101,7 +101,43 @@
   }
   const classeDe = (valor, cortes) => { let c = 0; while (c < cortes.length && valor >= cortes[c]) c++; return c; };
 
-  const api = { PERIODOS, janela, janelaAnterior, somaFaixa, variacaoPercentual, taxaPor100mil, populacaoDoPeriodo, folhasDe, idxDoMes, totalFeicao, agregarGrade, celulaGeo, percentil, quebras, classeDe };
+  // Agrupa a grade em células maiores (fator inteiro: 5 = 0,001° -> 0,005°). Mesmo formato de agregarGrade espera.
+  // Retorna { grade, meta }, com meta no formato de meta.grade. As células ficam alinhadas à origem (lat0/lon0).
+  function agruparGrade(grade, gradeMeta, fator) {
+    const nx2 = Math.ceil(gradeMeta.nx / fator), ny2 = Math.ceil(gradeMeta.ny / fator);
+    const out = {};
+    for (const [folha, g] of Object.entries(grade)) {
+      const acc = new Map();
+      for (let i = 0; i < g.cell.length; i++) {
+        const col = g.cell[i] % gradeMeta.nx, lin = Math.floor(g.cell[i] / gradeMeta.nx);
+        const c = Math.floor(lin / fator) * nx2 + Math.floor(col / fator), k = c * 64 + g.mes[i];
+        acc.set(k, (acc.get(k) || 0) + g.n[i]);
+      }
+      const chaves = [...acc.keys()].sort((a, b) => a - b);
+      out[folha] = { cell: chaves.map((k) => Math.floor(k / 64)), mes: chaves.map((k) => k % 64), n: chaves.map((k) => acc.get(k)) };
+    }
+    return { grade: out, meta: { ...gradeMeta, passo: gradeMeta.passo * fator, nx: nx2, ny: ny2 } };
+  }
+
+  // Índice relativo à média: razão = valor / media. Classes: 0 < 0,5x | 1 0,5-1x | 2 1-2x | 3 2-4x | 4 >= 4x.
+  // Sem média válida (>0) ou sem valor, devolve -1 (sem dado): zero registros NÃO é o mesmo que ausência de dado.
+  const INDICE = {
+    limites: [0.5, 1, 2, 4],
+    cores: ['#1a9850', '#a6d96a', '#fee08b', '#f46d43', '#a50026'], // do abaixo da média (verde) ao muito acima (vinho)
+    rotulos: ['abaixo de 0,5× a média', '0,5× a 1× a média', '1× a 2× a média', '2× a 4× a média', '4× a média ou mais'],
+  };
+  function classeIndice(valor, media) {
+    if (valor == null || !isFinite(valor) || !media || !isFinite(media) || media <= 0) return -1;
+    return classeDe(valor / media, INDICE.limites);
+  }
+  // Média das células com pelo menos um registro (0 se vazio).
+  function mediaCelulas(porCelula) {
+    let s = 0, n = 0;
+    for (const v of porCelula.values()) { if (v > 0) { s += v; n++; } }
+    return n ? s / n : 0;
+  }
+
+  const api = { agruparGrade, classeIndice, mediaCelulas, INDICE, PERIODOS, janela, janelaAnterior, somaFaixa, variacaoPercentual, taxaPor100mil, populacaoDoPeriodo, folhasDe, idxDoMes, totalFeicao, agregarGrade, celulaGeo, percentil, quebras, classeDe };
   raiz.TrilhosCrime = raiz.TrilhosCrime || {};
   raiz.TrilhosCrime.metrics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

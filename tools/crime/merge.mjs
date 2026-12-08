@@ -86,5 +86,7 @@ const meta = {
 const quali = { geradoEm: meta.geradoEm, totais: q, ocorrenciasPosterioresAoFim: futuras, coberturaPorCategoria: cob, porArquivo: parts.map((p) => ({ ano: p.ano, abas: p.abas, ...p.q })) };
 fs.mkdirSync(out, { recursive: true });
 for (const [nome, obj] of [['meta', meta], ['municipios', { features: muniOut }], ['distritos', { features: distOut }], ['grade', grade], ['qualidade', quali]]) fs.writeFileSync(new URL(`${nome}.json`, out), JSON.stringify(obj));
+// Script estático carregado pela extensão (window.__CRIME_BASE__): sem fetch nem mensagens entre mundos do navegador.
+fs.writeFileSync(new URL('base.js', out), 'window.__CRIME_BASE__=' + JSON.stringify({ meta, municipios: { features: muniOut }, distritos: { features: distOut }, grade, qualidade: quali }) + ';\n');
 for (const n of ['meta', 'municipios', 'distritos', 'grade', 'qualidade']) console.log(n, (fs.statSync(new URL(`${n}.json`, out)).size / 1e6).toFixed(2) + ' MB');
 console.log('janela', meta.janela.inicio, meta.janela.fim, 'meses', NM, '| ocorrencias apos o fim:', futuras);

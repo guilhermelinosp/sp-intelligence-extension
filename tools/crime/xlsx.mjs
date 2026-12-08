@@ -2,12 +2,19 @@
 import { spawn } from 'node:child_process';
 
 const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
-const dec = (s) => (s.indexOf('&') < 0 ? s : s.replace(/&(amp|lt|gt|quot|apos);|&#(\d+);/g, (m, n, d) => (d ? String.fromCharCode(+d) : ENT[m])));
+const dec = (s) => (s.indexOf('&') < 0 ? s : s.replace(/&(amp|lt|gt|quot|apos);|&#(\d+);|&#x([0-9a-fA-F]+);/g, (m, n, d, h) => (d ? String.fromCodePoint(+d) : h ? String.fromCodePoint(parseInt(h, 16)) : ENT[m])));
 
-function stream(file, inner) {
-  const p = spawn('unzip', ['-p', file, inner], { stdio: ['ignore', 'pipe', 'inherit'] });
+// Lê uma parte do .xlsx via `unzip -p`. Falha com mensagem clara se o unzip não existir, o arquivo não for zip ou faltar a parte.
+async function* stream(file, inner) {
+  const p = spawn('unzip', ['-p', file, inner], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let err = '';
+  p.stderr.on('data', (d) => { err += d; });
+  const fim = new Promise((res, rej) => { p.on('error', (e) => rej(new Error('não foi possível executar o unzip: ' + e.message))); p.on('close', res); });
+  fim.catch(() => {});
   p.stdout.setEncoding('utf8');
-  return p.stdout;
+  for await (const chunk of p.stdout) yield chunk;
+  const code = await fim;
+  if (code !== 0) throw new Error(`unzip falhou (código ${code}) ao ler ${inner} de ${file}: ${err.trim().slice(0, 200) || 'arquivo inválido ou parte ausente'}`);
 }
 
 export async function carregarStrings(file) {
@@ -34,7 +41,7 @@ const colIdx = (ref) => { let n = 0; for (let i = 0; i < ref.length; i++) { cons
 
 // Chama cb(linhaComoArray, numeroDaLinha) para cada <row>.
 export async function lerLinhas(file, sheet, strings, cb) {
-  let buf = '';
+  let buf = '', seq = 0;
   const cellRe = /<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>(.*?)<\/c>)/g;
   for await (const chunk of stream(file, `xl/worksheets/${sheet}.xml`)) {
     buf += chunk;
@@ -42,9 +49,12 @@ export async function lerLinhas(file, sheet, strings, cb) {
     while ((i = buf.indexOf('</row>')) >= 0) {
       const row = buf.slice(0, i);
       buf = buf.slice(i + 6);
-      const k = row.indexOf('<row ');
-      if (k < 0) continue;
-      const rn = +/ r="(\d+)"/.exec(row.slice(k, k + 80))[1];
+      const ini = /<row[ >]/.exec(row);
+      if (!ini) continue;
+      const k = ini.index;
+      const mr = / r="(\d+)"/.exec(row.slice(k, k + 80)); // r é opcional na especificação: sem ele, numera em sequência
+      const rn = mr ? +mr[1] : ++seq;
+      seq = rn;
       const arr = [];
       cellRe.lastIndex = 0; let m;
       const body = row.slice(k);
@@ -60,4 +70,5 @@ export async function lerLinhas(file, sheet, strings, cb) {
       await cb(arr, rn);
     }
   }
+  if (/<row[ >]/.test(buf)) throw new Error(`planilha ${sheet}: XML truncado ou malformado (linha sem fechamento)`);
 }

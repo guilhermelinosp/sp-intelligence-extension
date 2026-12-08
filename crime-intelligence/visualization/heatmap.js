@@ -45,7 +45,7 @@
           if (c.lat > norte || c.lat < sul || c.lng > leste || c.lng < oeste) continue;
           const p = proj.fromLatLngToDivPixel(new google.maps.LatLng(c.lat, c.lng));
           const x = p.x - sw.x, y = p.y - ne.y;
-          const a = Math.min(1, 0.06 + (c.n / d.ref) * 0.94);
+          const a = Math.min(1, 0.04 + (c.n / d.ref) * 0.24); // baixo: as manchas se somam onde há muitas células vizinhas
           const g = ctx.createRadialGradient(x, y, 0, x, y, raio);
           g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = g; ctx.fillRect(x - raio, y - raio, raio * 2, raio * 2);
@@ -53,7 +53,7 @@
         const img = ctx.getImageData(0, 0, w, h), px = img.data;
         for (let i = 3; i < px.length; i += 4) {
           const al = px[i]; if (!al) continue;
-          const j = al * 4; px[i - 3] = paleta[j]; px[i - 2] = paleta[j + 1]; px[i - 1] = paleta[j + 2]; px[i] = Math.min(255, paleta[j + 3] * 0.85 + 30);
+          const j = al * 4; px[i - 3] = paleta[j]; px[i - 2] = paleta[j + 1]; px[i - 1] = paleta[j + 2]; px[i] = Math.min(215, paleta[j + 3] * 0.7 + 10);
         }
         ctx.putImageData(img, 0, 0);
       }

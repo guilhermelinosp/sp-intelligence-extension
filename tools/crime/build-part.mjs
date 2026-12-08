@@ -5,6 +5,7 @@ import { carregarStrings, lerLinhas } from './xlsx.mjs';
 import { classificar, SEM_COORDENADA } from './classify.mjs';
 import { pontoNoPoligono, bbox } from './geo.mjs';
 import { RMSP } from './rmsp.mjs';
+import { serialParaMes } from './datas.mjs';
 
 import { INI_ANO, NM, GRADE, nx } from './config.mjs';
 
@@ -12,10 +13,6 @@ const ano = process.argv[2];
 const arq = new URL(`./data/SPDados_${ano}.xlsx`, import.meta.url).pathname;
 const rmsp = new Set(RMSP);
 const dist = JSON.parse(fs.readFileSync(new URL('./data/distritos.json', import.meta.url), 'utf8')).features.map((d) => ({ ...d, bb: bbox(d.brutos) }));
-
-// serial do Excel -> índice de mês desde 2022-01
-const serialMes = new Int16Array(60000).fill(-1);
-for (let s = 40000; s < 60000; s++) { const d = new Date(Date.UTC(1899, 11, 30) + s * 86400000); serialMes[s] = (d.getUTCFullYear() - INI_ANO) * 12 + d.getUTCMonth(); }
 
 const cacheDist = new Map();
 function distritoDe(lon, lat) {
@@ -26,7 +23,7 @@ function distritoDe(lon, lat) {
   cacheDist.set(k, r); return r;
 }
 
-const q = { lidas: 0, fora_rmsp: 0, fora_escopo: 0, duplicadas: 0, sem_data_ocorrencia: 0, fora_janela: 0, aceitas: 0, coord_invalida: 0, coord_fora_rmsp: 0, sem_distrito: 0 };
+const q = { lidas: 0, fora_rmsp: 0, fora_escopo: 0, duplicadas: 0, sem_data_ocorrencia: 0, data_invalida: 0, estat_invalida: 0, fora_janela: 0, aceitas: 0, coord_invalida: 0, coord_fora_rmsp: 0, sem_distrito: 0 };
 const cob = {}; // por categoria: total, comCoordValida, naGrade
 const muni = {}, distC = {}, grade = new Map();
 let maxEstat = -1;
@@ -46,10 +43,11 @@ for (let a = 1; a < abas.length; a++) {
     if (!cat) { q.fora_escopo++; return; }
     const chave = [r[H.NUM_BO], r[H.ANO_BO], r[H.NOME_DELEGACIA], r[H.NATUREZA_APURADA], r[H.RUBRICA], r[H.DATA_OCORRENCIA_BO]].join('|');
     if (dup.has(chave)) { q.duplicadas++; return; } dup.add(chave);
-    const es = (+r[H.ANO_ESTATISTICA]) * 12 + (+r[H.MES_ESTATISTICA]) - 1; if (es > maxEstat) maxEstat = es;
-    const sv = +r[H.DATA_OCORRENCIA_BO];
-    if (!(sv > 40000)) { q.sem_data_ocorrencia++; return; }
-    const mes = serialMes[sv];
+    const es = (+r[H.ANO_ESTATISTICA]) * 12 + (+r[H.MES_ESTATISTICA]) - 1;
+    if (Number.isFinite(es)) { if (es > maxEstat) maxEstat = es; } else q.estat_invalida++;
+    const dt = serialParaMes(r[H.DATA_OCORRENCIA_BO], INI_ANO);
+    if (!dt.ok) { q[dt.motivo === 'ausente' ? 'sem_data_ocorrencia' : 'data_invalida']++; return; }
+    const mes = dt.mes;
     if (mes < 0 || mes >= NM) { q.fora_janela++; return; }
     q.aceitas++;
     ((muni[cd] ||= {})[cat] ||= new Array(NM).fill(0))[mes]++;

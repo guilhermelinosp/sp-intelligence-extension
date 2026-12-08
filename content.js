@@ -4,7 +4,7 @@
   const RAIO_M = 800; // ~10 min a pé
   const KEY = 'trilhos-sp-visivel';
   let visivel = localStorage.getItem(KEY) !== '0';
-  let map = null, markers = [], tracos = [], circle = null, ativo = null, advLib = null, montando = false;
+  let map = null, markers = [], tracos = [], circle = null, ativo = null, advLib = null, montando = false, ouvinteZoom = null;
   const capturados = new Set();
   // Ponte para outros módulos (ex.: Crime Intelligence) reutilizarem o mapa já localizado, sem recriar a descoberta.
   const ouvintes = [];
@@ -94,6 +94,7 @@
   }
 
   function limpar() {
+    if (ouvinteZoom) { try { google.maps.event.removeListener(ouvinteZoom); } catch (e) {} ouvinteZoom = null; }
     for (const m of markers) m.show(false);
     markers = [];
     for (const t of tracos) t.setMap(null);
@@ -127,7 +128,7 @@
         mk.show(visivel);
         markers.push(mk);
       }
-      map.addListener('zoom_changed', atualizarRotulos);
+      ouvinteZoom = map.addListener('zoom_changed', atualizarRotulos);
       atualizarRotulos();
     } finally { montando = false; }
   }
@@ -163,7 +164,7 @@
       if (mapaVivo) return;
       if (map) { limpar(); map = null; }
       const m = acharMapa();
-      if (m) { map = m; montar(); ouvintes.forEach((cb) => { try { cb(map); } catch (e) { console.warn('[trilhos-sp]', e); } }); }
+      if (m) { map = m; montar().catch((e) => console.warn('[trilhos-sp] montar', e)); ouvintes.forEach((cb) => { try { cb(map); } catch (e) { console.warn('[trilhos-sp]', e); } }); }
     } catch (e) { console.warn('[trilhos-sp]', e); }
   }, 1500);
 })();

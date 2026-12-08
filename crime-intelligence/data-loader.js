@@ -1,24 +1,10 @@
-// Mundo da página (MAIN): pede os dados à ponte (bridge.js) e guarda em cache.
+// Dados empacotados como script estático (data/base.js define window.__CRIME_BASE__): sem ponte nem fetch,
+// então não dependem de permissões da extensão nem de mensagens entre mundos do navegador.
 (function (raiz) {
   'use strict';
   const T = (raiz.TrilhosCrime = raiz.TrilhosCrime || {});
-  const cache = new Map(); let seq = 0;
   T.carregar = function carregar(nome) {
-    if (cache.has(nome)) return cache.get(nome);
-    const p = new Promise((resolve, reject) => {
-      const id = ++seq;
-      const fim = setTimeout(() => { window.removeEventListener('message', ouvir); reject(new Error('tempo esgotado ao carregar ' + nome)); }, 30000);
-      function ouvir(ev) {
-        const d = ev.data;
-        if (ev.source !== window || !d || d.tipo !== 'trilhos-crime-res' || d.id !== id) return;
-        clearTimeout(fim); window.removeEventListener('message', ouvir);
-        d.erro ? reject(new Error(d.erro)) : resolve(d.dados);
-      }
-      window.addEventListener('message', ouvir);
-      window.postMessage({ tipo: 'trilhos-crime-req', id, nome }, window.location.origin);
-    });
-    cache.set(nome, p);
-    p.catch(() => cache.delete(nome));
-    return p;
+    const base = raiz.__CRIME_BASE__;
+    return base && base[nome] ? Promise.resolve(base[nome]) : Promise.reject(new Error('dados "' + nome + '" não encontrados (data/base.js não carregou)'));
   };
 })(globalThis);
