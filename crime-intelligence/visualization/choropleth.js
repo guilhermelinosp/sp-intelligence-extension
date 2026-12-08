@@ -25,7 +25,7 @@
             const shape = new google.maps.Polygon({
               map, paths, clickable: true, zIndex: 5,
               strokeColor: '#444', strokeOpacity: 0.8, strokeWeight: 1,
-              fillColor: cls < 0 ? '#bbb' : CORES[cls], fillOpacity: cls < 0 ? 0.15 : 0.8,
+              fillColor: cls < 0 ? '#bbb' : CORES[cls], fillOpacity: cls < 0 ? 0.15 : 1,
             });
             shape.addListener('click', () => { selecionado = f.cd; poligonos.forEach((p) => p.shape.setOptions({ strokeWeight: p.cd === selecionado ? 3 : 1 })); if (aoSelecionar) aoSelecionar(f); });
             poligonos.push({ cd: f.cd, nome: f.nome, shape });

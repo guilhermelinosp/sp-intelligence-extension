@@ -33,7 +33,7 @@ test('regiões: polígonos coloridos por razão à média e taxa por 100 mil na 
   a.botao('Regiões').clique(); await esperar();
   assert.ok(a.poligonos.length > antes, 'coroplético não desenhou');
   const txt = a.painel().shadow.textContent; assert.match(txt, /Região Metropolitana de São Paulo/); assert.match(txt, /por 100 mil hab\./); assert.match(txt, /Média da área/);
-  const cheios = a.poligonos.filter((p) => p.o.fillOpacity === 0.8); assert.ok(cheios.length > 0, 'cores sólidas (opacidade 0,8)');
+  const cheios = a.poligonos.filter((p) => p.o.fillOpacity === 1); assert.ok(cheios.length > 0, 'cores totalmente opacas');
 }));
 test('crimes sexuais: sem grade (aviso) e com dados em Regiões por município', com({ auto: true }, async (a) => {
   a.intervalos.forEach((f) => f()); await esperar();

@@ -4,7 +4,7 @@
 (function (raiz) {
   'use strict';
   const T = (raiz.TrilhosCrime = raiz.TrilhosCrime || {});
-  const OPACIDADE = 0.82;
+  const OPACIDADE = 1; // cor sólida, sem transparência
 
   // dados: { grade: {nx, lat0, lon0, passo}, celulas: [{cell, n}], media }
   T.criarQuadras = function criarQuadras(map) {
