@@ -1,0 +1,56 @@
+// Testes do domínio. Fixtures SINTÉTICAS (não são registros oficiais).
+const test = require('node:test'), assert = require('node:assert/strict');
+const M = require('../domain/metrics.js');
+
+const metaSint = { categorias: { grupos: [{ id: 'roubos', folhas: ['roubo_outros', 'roubo_carga'] }, { id: 'furtos', folhas: ['furto_outros'] }], folhas: [{ id: 'roubo_outros' }, { id: 'roubo_carga' }, { id: 'furto_outros' }, { id: 'morte_suspeita' }] }, grade: { passo: 0.005, lat0: -24.05, lon0: -47.1, nx: 260, ny: 190 } };
+
+test('janela usa o último mês e limita ao histórico disponível', () => {
+  assert.deepEqual(M.janela(10, 3), { ini: 7, fim: 9, meses: 3, completo: true });
+  const j = M.janela(10, 36); assert.equal(j.ini, 0); assert.equal(j.completo, false); assert.equal(j.meses, 10);
+});
+test('janela anterior tem a mesma duração e é nula sem histórico', () => {
+  assert.deepEqual(M.janelaAnterior(10, 3), { ini: 4, fim: 6, meses: 3, completo: true });
+  assert.equal(M.janelaAnterior(10, 6), null);
+  assert.equal(M.janelaAnterior(10, 12), null);
+});
+test('soma por faixa ignora ausentes', () => {
+  assert.equal(M.somaFaixa([1, 2, 3, 4], 1, 2), 5); assert.equal(M.somaFaixa(undefined, 0, 3), 0); assert.equal(M.somaFaixa([1, 2], 0, 5), 3);
+});
+test('variação percentual: base zero ou ausente não gera número', () => {
+  assert.equal(M.variacaoPercentual(110, 100), 10); assert.equal(M.variacaoPercentual(50, 100), -50);
+  assert.equal(M.variacaoPercentual(5, 0), null); assert.equal(M.variacaoPercentual(5, null), null);
+});
+test('taxa por 100 mil exige denominador válido', () => {
+  assert.equal(M.taxaPor100mil(500, 1000000), 50); assert.equal(M.taxaPor100mil(5, 0), null); assert.equal(M.taxaPor100mil(5, undefined), null);
+});
+test('população do período usa o ano final e é nula quando não há população oficial', () => {
+  const pop = { 2026: 1000, 2025: 900 };
+  assert.deepEqual(M.populacaoDoPeriodo(pop, 2026, 9), { valor: 1000, ano: '2026' });
+  assert.equal(M.populacaoDoPeriodo(pop, 2026, 12), null); // dezembro/2026 + 1 mês => 2027, sem população
+  assert.equal(M.populacaoDoPeriodo(null, 2026, 3), null);
+});
+test('folhasDe expande grupos, aceita folhas avulsas e ignora desconhecidos', () => {
+  assert.deepEqual([...M.folhasDe(metaSint, ['roubos'])].sort(), ['roubo_carga', 'roubo_outros']);
+  assert.deepEqual([...M.folhasDe(metaSint, ['morte_suspeita', 'xyz'])], ['morte_suspeita']);
+});
+test('agregação da grade respeita categoria, período e filtro espacial', () => {
+  const grade = { roubo_outros: { cell: [10, 10, 20], mes: [0, 5, 5], n: [3, 4, 7] }, furto_outros: { cell: [10], mes: [5], n: [100] } };
+  const a = M.agregarGrade(grade, ['roubo_outros'], 4, 9);
+  assert.equal(a.total, 11); assert.equal(a.porCelula.get(10), 4); assert.equal(a.porCelula.get(20), 7); assert.equal(a.porFolha.roubo_outros, 11);
+  const f = M.agregarGrade(grade, ['roubo_outros'], 0, 9, (c) => c === 20); assert.equal(f.total, 7);
+  assert.equal(M.agregarGrade(grade, ['roubo_carga'], 0, 9).total, 0); // categoria sem grade
+});
+test('geometria da célula: índice -> centro e limites', () => {
+  const g = M.celulaGeo(metaSint.grade, 2 * 260 + 3); // linha 2, coluna 3
+  assert.ok(Math.abs(g.sul - (-24.05 + 2 * 0.005)) < 1e-9); assert.ok(Math.abs(g.oeste - (-47.1 + 3 * 0.005)) < 1e-9);
+  assert.ok(Math.abs(g.lat - (g.sul + 0.0025)) < 1e-9);
+});
+test('quantis e classes', () => {
+  const cortes = M.quebras([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 5); assert.deepEqual(cortes, [3, 5, 7, 9]);
+  assert.equal(M.classeDe(1, cortes), 0); assert.equal(M.classeDe(9, cortes), 4); assert.deepEqual(M.quebras([5, 5, 5], 5), [5].slice(0, 0).concat(M.quebras([5, 5, 5], 5)));
+  assert.equal(M.percentil([], 0.95), 0); assert.equal(M.percentil([1, 2, 3, 4, 100], 0.8), 100);
+});
+test('total por feição soma só as folhas pedidas', () => {
+  const f = { c: { roubo_outros: [1, 2, 3], furto_outros: [10, 10, 10] } };
+  assert.equal(M.totalFeicao(f, ['roubo_outros'], 0, 2), 6); assert.equal(M.totalFeicao(f, ['roubo_outros', 'furto_outros', 'x'], 1, 2), 25);
+});

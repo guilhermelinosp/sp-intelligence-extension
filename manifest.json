@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Trilhos SP",
+  "version": "1.5.0",
+  "description": "Linhas de metrô e trem, estações, demarcação de regiões e camada Crime Intelligence (dados públicos da SSP-SP, 2026) nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "trilhos-sp@local",
+      "strict_min_version": "128.0"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vivareal.com.br/*",
+        "https://www.zapimoveis.com.br/*",
+        "https://www.quintoandar.com.br/*",
+        "https://www.imovelweb.com.br/*",
+        "https://loft.com.br/*",
+        "https://www.loft.com.br/*"
+      ],
+      "js": [
+        "stations.js",
+        "lines.js",
+        "content.js",
+        "crime-intelligence/domain/metrics.js",
+        "crime-intelligence/data-loader.js",
+        "crime-intelligence/visualization/heatmap.js",
+        "crime-intelligence/visualization/choropleth.js",
+        "crime-intelligence/visualization/demarcacao.js",
+        "crime-intelligence/visualization/ui.js",
+        "crime-intelligence/visualization/layer.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.vivareal.com.br/*",
+        "https://www.zapimoveis.com.br/*",
+        "https://www.quintoandar.com.br/*",
+        "https://www.imovelweb.com.br/*",
+        "https://loft.com.br/*",
+        "https://www.loft.com.br/*"
+      ],
+      "js": [
+        "crime-intelligence/bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

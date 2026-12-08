@@ -1,0 +1,7 @@
+[out:json][timeout:120];
+(
+ relation["route"~"^(subway|train|light_rail|monorail)$"]["network"~"Metr|CPTM|Via|TIC|Companhia"](-23.85,-46.90,-23.35,-46.30);
+);
+out body;
+>;
+out body qt;

@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+# dados brutos e caches do pipeline (regeneráveis; a planilha da SSP-SP tem ~156 MB)
+tools/crime/data/
+tools/crime/disc/
