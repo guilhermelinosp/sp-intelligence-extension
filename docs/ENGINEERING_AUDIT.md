@@ -1,4 +1,6 @@
-# Auditoria de engenharia — Trilhos SP (v1.6.1)
+# Auditoria de engenharia — Trilhos SP (v1.6.4)
+
+Ver também: `AGENTS.md` (guia), `docs/CHANGELOG.md` (etapas), `docs/DECISIONS.md` (decisões).
 
 Base: código no working tree em 2026-12-08 (alterações ainda não commitadas). Tudo abaixo foi conferido no código; o que não foi feito está em "Pendências".
 

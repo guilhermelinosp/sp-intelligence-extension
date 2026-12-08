@@ -1,0 +1,53 @@
+# AGENTS.md — Trilhos SP (guia para agentes de código)
+
+Extensão Firefox MV3 (nome do produto: "Trilhos SP"; repo: sp-intelligence-extension). Enriquece mapas Google dos portais VivaReal, ZAP, QuintoAndar, Imovelweb e Loft com (1) linhas e estações de metrô/trem e (2) camada "Crime Intelligence" (índice de registros por quarteirão, dados públicos SSP-SP 2026, Grande SP).
+
+## Fatos verificáveis (confira no código antes de confiar)
+- Um único `content_scripts` em `manifest.json`, `world: "MAIN"`, `run_at: document_idle`. A ordem de `js` importa: `stations.js, lines.js, content.js, crime-intelligence/domain/metrics.js, .../data/base.js, .../data-loader.js, .../visualization/{heatmap,choropleth,quadras,ui,layer}.js`.
+- Sem `permissions`. Sem dependências de runtime. Sem build: os arquivos são carregados como estão.
+- Contrato entre módulos: `content.js` expõe `window.__TRILHOS__ = { getMap(), aoMudarMapa(cb) }`; os módulos de crime vivem em `globalThis.TrilhosCrime` (`metrics`, `carregar`, `criarHeatmap`, `criarQuadras`, `criarCoropletico`, `criarPainel`, `camada`).
+- Dados da camada: `crime-intelligence/data/base.js` define `window.__CRIME_BASE__ = {meta, municipios, distritos, grade, qualidade}` (gerado; ~5 MB). Os `*.json` ao lado são a mesma saída, usada pelos testes.
+- Estado persistido em `localStorage`: `trilhos-sp-visivel` (transporte) e `trilhos-crime-config-v4` (camada; a chave ganha sufixo novo quando o padrão muda).
+
+## Mapa de arquivos
+| Caminho | Papel |
+|---|---|
+| `content.js` | descobre o mapa (hook em `Map.prototype` + varredura React), desenha linhas/estações, expõe `__TRILHOS__` |
+| `stations.js`, `lines.js` | dados gerados (OSM e GeoSampa); geradores em `tools/build*.mjs` |
+| `crime-intelligence/domain/metrics.js` | funções puras (janelas, variação, taxa, grade, `INDICE`, `classeIndice`, `agruparGrade`); UMD, roda em Node |
+| `crime-intelligence/visualization/layer.js` | controlador: gerações, `desmontar`, retry, indicadores; exporta `T.camada.{iniciar,destruir}` |
+| `.../quadras.js` | overlay canvas: quarteirões (grade 0,001°) coloridos pela razão à média |
+| `.../heatmap.js`, `choropleth.js`, `ui.js` | heatmap (grade agregada 0,005°), regiões coloridas, painel em Shadow DOM |
+| `tools/crime/*.mjs` | pipeline Node sem dependências (ver abaixo) |
+| `crime-intelligence/tests/` | testes `node:test`; `ambiente.js` simula DOM e Google Maps |
+| `docs/` | `CHANGELOG.md` (etapas), `DECISIONS.md` (decisões), `ENGINEERING_AUDIT.md` (achados e pendências) |
+
+## Comandos
+```
+node --test crime-intelligence/tests/          # 64 testes, ~2 s
+node tools/crime/build-part.mjs 2026           # planilha SSP -> tools/crime/data/part-2026.json (~1 min; precisa de unzip)
+node tools/crime/merge.mjs                     # part + ibge + distritos -> crime-intelligence/data/*.json e base.js
+```
+A planilha `tools/crime/data/SPDados_2026.xlsx` (e ibge.json, distritos.json, part-*.json) está no `.gitignore`: baixe de novo (SSP-SP, IBGE, GeoSampa; ver `tools/crime/fetch-*.mjs`).
+
+## Invariantes (não quebrar)
+1. Escopo de dados: **somente 2026**. Períodos 12m/3a/5a ficam desabilitados por falta de histórico.
+2. Privacidade: só contagens nas saídas; nunca `NUM_BO`, logradouro ou número (`dados.test.mjs` verifica).
+3. Índice = registros ÷ média; **zero registros ≠ sem dado** (`classeIndice` devolve classe 0 para zero com média válida e -1 sem dado).
+4. Crimes sexuais não têm coordenada pública: só aparecem em Regiões por município.
+5. Não desenhar contorno/nome de bairro ou município (decisão do usuário: o Google Maps já mostra).
+6. Preenchimento das cores é translúcido de propósito (constante `OPACIDADE` em `quadras.js`; `fillOpacity` em `choropleth.js`) para as ruas ficarem visíveis.
+7. Trabalho assíncrono de um mapa antigo nunca altera o estado do novo: use a geração (`gen`) e `a !== ativo` como em `layer.js`.
+8. Datas do Excel passam por `tools/crime/datas.mjs`; todo descarte é contado em `qualidade.json`, nunca silencioso.
+9. Não inventar métricas nem números em documentação: confira em `meta.json`/`qualidade.json`.
+
+## Armadilhas conhecidas
+- Dados da SSP: o esquema muda entre anos (`COD IBGE` em 2026); ver `ALIAS` em `build-part.mjs`.
+- Coordenadas aproximadas concentram até ~500 registros numa célula de 110 m (suspeita: endereço de delegacia); não filtrado.
+- O último mês fica incompleto (atraso de registro).
+- Testes de camada usam timers capturados à mão (`ambiente.js`); use `com({auto:true}, ...)` para simular o módulo de transporte entregando o mapa.
+- `about:debugging` exige "Recarregar" a cada mudança em extensão temporária.
+- Validação visual: browser MCP headless + `install_extension` (não usar o perfil `default-release`; não criar perfis temporários sem autorização).
+
+## Git
+Commits na `main`, autor `guilhermelinosp <guilhermelinosp@users.noreply.github.com>`, nomeando os arquivos no `git add` (nunca `-A`). Não reescrever histórico.
