@@ -1,58 +1,37 @@
-// Integração em Node: roda a pilha real (dados, domínio, heatmap, quarteirões, regiões, demarcação, painel, controlador)
-// sobre DOM e Google Maps SIMULADOS. Pega erros de execução; não valida o desenho nos pixels do navegador.
+// Integração em Node: camada de crime (dados, domínio, células, controlador) sobre DOM e Google Maps SIMULADOS.
+// Não valida o desenho nos pixels do navegador. A camada não tem painel, legenda nem clique (decisão do usuário).
 const test = require('node:test'), assert = require('node:assert/strict');
 const { esperar, com } = require('./ambiente.js');
 
-// A camada já nasce ligada; só liga se estiver desligada.
-const ligar = async (a) => { const b = a.botao('Desligado'); if (b) b.clique(); await esperar(); };
+const celulas = (a) => [...a.ativos].filter((o) => o.dados && o.dados.celulas);
 
-test('a camada inicia, cria o painel e não desenha contornos de bairro (o Google Maps já mostra)', com({ auto: true }, async (a) => {
+test('a camada inicia sozinha, sem nenhum painel, sem contornos de bairro e sem ouvintes de clique', com({ auto: true }, async (a) => {
   a.intervalos.forEach((f) => f()); await esperar();
-  assert.ok(a.painel(), 'painel não foi anexado ao body');
+  assert.equal(a.qtdPaineis(), 0, 'nenhum painel de crime');
+  assert.equal(celulas(a).length, 1, 'overlay de células ativo');
   assert.equal(a.poligonos.length, 0); assert.equal(a.marcadores.length, 0);
-  assert.ok(!a.painel().shadow.textContent.includes('Demarcar'));
+  assert.equal(a.ouvintesVivos(), 0, 'sem listeners no mapa');
 }));
-test('células: pinta células por classe e mostra média e legenda de índice', com({ auto: true }, async (a) => {
+
+test('a camada usa todas as categorias com coordenada e a janela dos 3 últimos meses', com({ auto: true }, async (a) => {
   a.intervalos.forEach((f) => f()); await esperar();
-  await ligar(a);
-  const txt = a.painel().shadow.textContent;
-  assert.match(txt, /Índice por célula de ≈ 110 m/); assert.match(txt, /abaixo de 0,5× a média/); assert.match(txt, /4× a média ou mais/); assert.match(txt, /Média: [\d,]+ registros por célula/);
-  assert.match(txt, /Área visível no mapa/);
-  assert.equal([...a.ativos].filter((o) => o.dados && o.dados.porClasse).length, 1, 'overlay de quarteirões ativo');
+  const meta = window.__CRIME_BASE__.meta, M = a.T.metrics, grade = window.__CRIME_BASE__.grade;
+  const J = M.janela(meta.janela.meses.length, 3), todas = meta.categorias.folhas.filter((f) => !f.semCoordenada && f.total > 0).map((f) => f.id);
+  const esperado = M.agregarGrade(grade, todas, J.ini, J.fim).porCelula.size;
+  assert.equal(celulas(a)[0].dados.celulas.length, esperado);
+  const so = M.agregarGrade(grade, ['roubo_outros'], J.ini, J.fim).porCelula.size; assert.ok(esperado > so, 'mais células que só roubos');
 }));
-test('heatmap: indicadores reais da área visível', com({ auto: true }, async (a) => {
-  a.intervalos.forEach((f) => f()); await esperar();
-  await ligar(a); a.botao('Heatmap').clique(); await esperar();
-  const txt = a.painel().shadow.textContent;
-  assert.match(txt, /Concentração de registros/); assert.match(txt, /registros/);
-  const n = +/(\d[\d.]*)\s*registros/.exec(txt)[1].replace(/\./g, ''); assert.ok(n > 1000, 'total esperado alto na Grande SP: ' + n);
-}));
-test('regiões: polígonos coloridos por razão à média e taxa por 100 mil na RMSP', com({ auto: true }, async (a) => {
-  a.intervalos.forEach((f) => f()); await esperar();
-  await ligar(a); const antes = a.poligonos.length;
-  a.botao('Regiões').clique(); await esperar();
-  assert.ok(a.poligonos.length > antes, 'coroplético não desenhou');
-  const txt = a.painel().shadow.textContent; assert.match(txt, /Região Metropolitana de São Paulo/); assert.match(txt, /por 100 mil hab\./); assert.match(txt, /Média da área/);
-  const cheios = a.poligonos.filter((p) => p.o.fillOpacity === 0.45); assert.ok(cheios.length > 0, 'preenchimento translúcido (ruas visíveis)');
-}));
-test('crimes sexuais: sem grade (aviso) e com dados em Regiões por município', com({ auto: true }, async (a) => {
-  a.intervalos.forEach((f) => f()); await esperar();
-  await ligar(a); a.botao('Roubos').clique(); a.botao('Crimes sexuais').clique(); await esperar();
-  assert.match(a.painel().shadow.textContent, /não têm coordenada pública/);
-  a.botao('Regiões').clique(); await esperar();
-  assert.match(a.painel().shadow.textContent, /Estupro/);
-}));
-test('clicar numa célula: com registro, sem registro (dentro da cobertura), fora da cobertura (dentro do retângulo) e fora do retângulo', com({ auto: true }, async (a) => {
-  a.intervalos.forEach((f) => f()); await esperar(); await ligar(a);
-  const clique = a.listeners.find((h) => h.ev === 'click' && h.mapa === a.mapas[0]);
-  const txt = () => a.painel().shadow.textContent;
-  const clicar = (lat, lng) => clique.fn({ latLng: { lat: () => lat, lng: () => lng } });
-  clicar(-23.5505, -46.6333); assert.match(txt(), /Célula clicada/); assert.match(txt(), /registro.*nesta célula de ≈ 110 m.*× a média/);
-  clicar(-24.0, -46.0); assert.match(txt(), /Fora da área coberta pelos dados/); assert.match(txt(), /não significa zero/); // mar: dentro do retângulo da grade, fora da RMSP
-  clicar(-23.2, -45.9); assert.match(txt(), /Fora da área coberta/); // interior fora da RMSP, ainda dentro do retângulo
-  clicar(10, 10); assert.match(txt(), /Fora da área coberta/); // fora do retângulo
-  const sem = a.T.metrics; // procura uma célula coberta sem registro perto do centro
-  const g = window.__CRIME_BASE__.meta.grade; let achou = null;
-  for (let d = 0; d < 400 && !achou; d++) { const lat = -23.55 + d * 0.0013, lng = -46.63; const col = Math.floor((lng - g.lon0) / g.passo), lin = Math.floor((lat - g.lat0) / g.passo); if (sem.celulaCoberta(g.cobertura, col, lin)) { clicar(lat, lng); if (/Área coberta, mas nenhum registro/.test(txt())) achou = true; } }
-  assert.ok(achou, 'célula coberta e sem registro mostra mensagem própria');
+
+test('consulta de célula (quadras.consultar): com registro, sem registro (coberta), fora da cobertura dentro do retângulo e fora do retângulo', com({ auto: true }, async (a) => {
+  const M = a.T.metrics, meta = window.__CRIME_BASE__.meta, g = meta.grade;
+  const J = M.janela(meta.janela.meses.length, 3), todas = meta.categorias.folhas.filter((f) => !f.semCoordenada && f.total > 0).map((f) => f.id);
+  const agg = M.agregarGrade(window.__CRIME_BASE__.grade, todas, J.ini, J.fim);
+  const q = a.T.criarQuadras(a.criarMapa()); q.mostrar({ grade: g, celulas: [...agg.porCelula].map(([cell, n]) => ({ cell, n })), media: M.mediaCelulas(agg.porCelula) });
+  const r1 = q.consultar(-23.5505, -46.6333); assert.equal(r1.cobertura, 'com_registro'); assert.ok(r1.n > 0 && r1.razao > 0);
+  assert.equal(q.consultar(-24.0, -46.0).cobertura, 'fora', 'mar: dentro do retângulo da grade, fora da RMSP');
+  assert.equal(q.consultar(-23.2, -45.9).cobertura, 'fora', 'interior fora da RMSP');
+  assert.equal(q.consultar(10, 10).cobertura, 'fora', 'fora do retângulo');
+  let achou = false;
+  for (let d = 0; d < 400 && !achou; d++) { const lat = -23.55 + d * 0.0013, lng = -46.63; if (q.consultar(lat, lng).cobertura === 'sem_registro') achou = true; }
+  assert.ok(achou, 'existe célula coberta e sem registro');
 }));
