@@ -64,16 +64,35 @@
     return s;
   }
 
+  // Peso de DANO por categoria, no espírito do Cambridge Crime Harm Index (Sherman, Neyroud e Neyroud, 2016): cada registro vale a
+  // gravidade da categoria, medida pela PENA MÍNIMA em abstrato do Código Penal (dado público, reproduzível). Furto simples = 1.
+  // Aproximação por categoria SSP: não distingue qualificadoras/majorantes (um roubo com arma ou concurso de pessoas pesa o mesmo que
+  // o simples) e pena mínima não é dano social medido: é uma convenção transparente, não validada com especialistas.
+  //  furto (art. 155): 1 ano | roubo (art. 157): 4 anos | latrocínio (art. 157 §3º II): 20 anos | homicídio doloso (art. 121): 6 anos |
+  //  homicídio culposo (art. 121 §3º): 1 ano | tentativa de homicídio (art. 14 p.u.: 6 anos reduzidos em 2/3): 2 anos |
+  //  lesão corporal dolosa (art. 129): 3 meses | lesão seguida de morte (art. 129 §3º): 4 anos.
+  // Sem peso (ficam fora do mapa): estupro e estupro de vulnerável (sem coordenada pública), morte suspeita e morte por intervenção
+  // policial (sem tipo penal único).
+  const PENA_MINIMA_DIAS = {
+    furto_outros: 365, furto_carga: 365, furto_veiculo: 365,
+    roubo_outros: 1460, roubo_carga: 1460, roubo_veiculo: 1460, latrocinio: 7300,
+    homicidio_doloso: 2190, homicidio_culposo: 365, tentativa_homicidio: 730,
+    lesao_dolosa: 90, lesao_seguida_morte: 1460,
+  };
+  const PESO_DANO = Object.fromEntries(Object.entries(PENA_MINIMA_DIAS).map(([f, d]) => [f, d / 365]));
+
   // Grade: soma por célula na faixa de meses. grade = {folha:{cell:[],mes:[],n:[]}}; filtro(celula)->bool opcional.
-  function agregarGrade(grade, folhas, ini, fim, filtro) {
+  // pesos (opcional) = {folha: peso}: cada registro vale o peso da sua folha e folha sem peso é ignorada; sem pesos, cada registro vale 1.
+  function agregarGrade(grade, folhas, ini, fim, filtro, pesos) {
     const porCelula = new Map(); let total = 0; const porFolha = {};
     for (const f of folhas) {
       const g = grade[f]; if (!g) continue;
+      const w = pesos ? pesos[f] : 1; if (!w) continue;
       let t = 0;
       for (let i = 0; i < g.cell.length; i++) {
         const m = g.mes[i]; if (m < ini || m > fim) continue;
         const c = g.cell[i]; if (filtro && !filtro(c)) continue;
-        porCelula.set(c, (porCelula.get(c) || 0) + g.n[i]); t += g.n[i];
+        porCelula.set(c, (porCelula.get(c) || 0) + g.n[i] * w); t += g.n[i] * w;
       }
       porFolha[f] = t; total += t;
     }
@@ -128,25 +147,51 @@
     return false;
   }
 
-  // Índice relativo à média: razão = valor / media. Classes: 0 < 0,5x | 1 0,5-1x | 2 1-2x | 3 2-4x | 4 >= 4x.
-  // Sem média válida (>0) ou sem valor, devolve -1 (sem dado): zero registros NÃO é o mesmo que ausência de dado.
+  // Densidade suavizada e classes em escala log (substitui a razão registro/média, que enganava: 55% das células têm 1 só registro
+  // e ficavam "verde, abaixo da média"; um ponto repetido, como uma estação, virava a célula mais quente).
+  //  1. teto: cada célula é limitada ao percentil `teto` (0,999) das células com registro (com 0,99 o topo do centro ficava achatado): um endereço que concentra boletins
+  //     (delegacia, estação, shopping) não vira, sozinho, uma "região";
+  //  2. suavização: cada registro é espalhado nas células vizinhas (núcleo gaussiano, raio `raio` células, 0,001° ≈ 110 m): o valor
+  //     da célula passa a ser a densidade ao redor (≈ 330 m), menos ruído de célula a célula e regiões contínuas;
+  //  3. escala LOGARÍTMICA: abaixo da mediana (sem cor), depois 5 faixas de largura igual em log entre a mediana e o máximo da região.
+  //     Por percentil (versão anterior) o centro inteiro caía no 1% do topo e ficava todo vinho, sem contraste interno; em escala log o
+  //     centro se espalha entre laranja, vermelho e vinho (a densidade do centro é dezenas de vezes a mediana).
+  // É posição RELATIVA à própria região (RMSP) no período, não risco absoluto nem por habitante: o centro concentra muito mais registros
+  // porque recebe milhões de pessoas por dia. Sem registro por perto = sem cor (não é "seguro").
   const INDICE = {
-    limites: [0.5, 1, 2, 4],
-    cores: ['#1a9850', '#a6d96a', '#fee08b', '#f46d43', '#a50026'], // do abaixo da média (verde) ao muito acima (vinho)
-    rotulos: ['abaixo de 0,5× a média', '0,5× a 1× a média', '1× a 2× a média', '2× a 4× a média', '4× a média ou mais'],
+    base: 0.5, faixas: 5, // piso = percentil 50 dos valores suavizados; teto = o máximo (já limitado pelo teto por célula e pela suavização)
+    cores: [null, '#fff7a8', '#ffd633', '#fd8d3c', '#e31a1c', '#7f0000'], // mapa de temperatura: sem cor | amarelo claro | amarelo | laranja | vermelho | vinho (sem verde, que sugeriria "seguro")
+    rotulos: ['sem cor (abaixo da mediana da região)', 'amarelo claro', 'amarelo', 'laranja', 'vermelho', 'vinho (faixa mais alta)'],
   };
-  function classeIndice(valor, media) {
-    if (valor == null || !isFinite(valor) || !media || !isFinite(media) || media <= 0) return -1;
-    return classeDe(valor / media, INDICE.limites);
+  function suavizar(porCelula, nx, { raio = 3, teto = 0.999 } = {}) {
+    const out = new Map(); if (!porCelula.size) return out;
+    const limite = percentil(Array.from(porCelula.values()), teto);
+    const pesos = [], sig = raio / 2;
+    for (let dy = -raio; dy <= raio; dy++) for (let dx = -raio; dx <= raio; dx++) pesos.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig))]);
+    for (const [c, n] of porCelula) {
+      const col = c % nx, lin = (c - col) / nx, v = Math.min(n, limite);
+      for (const [dx, dy, k] of pesos) {
+        const cc = col + dx, ll = lin + dy; if (cc < 0 || cc >= nx || ll < 0) continue;
+        const id = ll * nx + cc; out.set(id, (out.get(id) || 0) + v * k);
+      }
+    }
+    return out;
   }
-  // Média das células com pelo menos um registro (0 se vazio).
-  function mediaCelulas(porCelula) {
-    let s = 0, n = 0;
-    for (const v of porCelula.values()) { if (v > 0) { s += v; n++; } }
-    return n ? s / n : 0;
+  // Cortes (valor mínimo das classes 1..5): INDICE.faixas faixas de largura igual em log entre o percentil INDICE.base e o máximo.
+  // Sem faixa possível (vazio, piso 0 ou máximo igual ao piso) devolve cortes iguais ao piso: tudo acima vira a classe mais alta.
+  function cortesDensidade(suave) {
+    const v = Array.from(suave.values()); if (!v.length) return [];
+    const lo = percentil(v, INDICE.base); let hi = 0; for (const x of v) if (x > hi) hi = x;
+    if (!(lo > 0 && hi > lo)) return Array.from({ length: INDICE.faixas }, () => lo);
+    return Array.from({ length: INDICE.faixas }, (_, k) => lo * Math.pow(hi / lo, k / INDICE.faixas));
+  }
+  // Classe 0..5 de uma densidade; -1 sem valor ou sem cortes (sem dado).
+  function classeDensidade(valor, cortes) {
+    if (valor == null || !isFinite(valor) || !cortes || !cortes.length) return -1;
+    return classeDe(valor, cortes);
   }
 
-  const api = { celulaCoberta, agruparGrade, classeIndice, mediaCelulas, INDICE, PERIODOS, janela, janelaAnterior, somaFaixa, variacaoPercentual, taxaPor100mil, populacaoDoPeriodo, folhasDe, idxDoMes, totalFeicao, agregarGrade, celulaGeo, percentil, quebras, classeDe };
+  const api = { PENA_MINIMA_DIAS, PESO_DANO, celulaCoberta, agruparGrade, suavizar, cortesDensidade, classeDensidade, INDICE, PERIODOS, janela, janelaAnterior, somaFaixa, variacaoPercentual, taxaPor100mil, populacaoDoPeriodo, folhasDe, idxDoMes, totalFeicao, agregarGrade, celulaGeo, percentil, quebras, classeDe };
   raiz.TrilhosCrime = raiz.TrilhosCrime || {};
   raiz.TrilhosCrime.metrics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

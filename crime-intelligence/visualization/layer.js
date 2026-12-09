@@ -1,4 +1,4 @@
-// Controlador da camada Crime Intelligence: índice por célula de ≈ 110 m, FIXO (todas as categorias, últimos 90 dias, sempre ligado), SÓ no mapa:
+// Controlador da camada Crime Intelligence: densidade de DANO por célula de ≈ 110 m (registros ponderados pela pena mínima), FIXO (todas as categorias, últimos 90 dias, sempre ligado), SÓ no mapa:
 // sem painel, legenda nem clique (decisão do usuário, 2026-12-08). Fonte, metodologia e limitações: crime-intelligence/README.md e data/meta.json.
 // Reutiliza o mapa já localizado pelo módulo de transporte (window.__TRILHOS__).
 //
@@ -24,8 +24,11 @@
     const J = M.janela(meta.janela.meses.length, P.meses);
     try {
       const grade = await T.carregar('grade'); if (obsoleto()) return;
-      const agg = M.agregarGrade(grade, folhasEspaciais(), J.ini, J.fim);
-      a.quadras.mostrar({ grade: meta.grade, celulas: [...agg.porCelula].map(([cell, n]) => ({ cell, n })), media: M.mediaCelulas(agg.porCelula) });
+      const folhas = folhasEspaciais();
+      const agg = M.agregarGrade(grade, folhas, J.ini, J.fim); // registros (consulta de célula)
+      const dano = M.agregarGrade(grade, folhas, J.ini, J.fim, null, M.PESO_DANO); // dano ponderado: é o que se pinta
+      const suave = M.suavizar(dano.porCelula, meta.grade.nx);
+      a.quadras.mostrar({ grade: meta.grade, bruto: [...agg.porCelula].map(([cell, n]) => ({ cell, n })), celulas: [...suave].map(([cell, n]) => ({ cell, n })), cortes: M.cortesDensidade(suave) });
     } catch (e) { if (!obsoleto()) console.warn('[trilhos-crime] falha ao carregar dados', e); }
   }
 

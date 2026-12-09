@@ -1,17 +1,31 @@
-// Índice por célula: cada célula da grade regular (0,001° ≈ 110 m; NÃO é quarteirão cadastral) é pintada conforme a razão
-// entre seus registros e a MÉDIA das células com registro. Overlay em canvas (milhares de células sem criar um polígono por célula).
+// Densidade por célula: cada célula da grade regular (0,001° ≈ 110 m; NÃO é quarteirão cadastral) é pintada conforme a densidade
+// SUAVIZADA de registros ao redor (ver metrics.suavizar), em 5 faixas de escala logarítmica entre a mediana e o máximo da região. Overlay em canvas (milhares de células sem criar um polígono por célula).
 // Mostra concentração de REGISTROS de boletins com coordenada; não é risco individual nem endereço.
 (function (raiz) {
   'use strict';
   const T = (raiz.TrilhosCrime = raiz.TrilhosCrime || {});
-  const OPACIDADE = 0.45; // translúcido: as ruas do mapa continuam visíveis por baixo; a borda da célula fica nítida
+  const OPACIDADE = 0.2; // bem translúcido (pedido do usuário): ruas, demarcações e nomes do mapa continuam legíveis por baixo
 
-  // dados: { grade: {nx, lat0, lon0, passo}, celulas: [{cell, n}], media }
+  // dados: { grade: {nx, lat0, lon0, passo}, celulas: [{cell, n}] (densidade suavizada), cortes, bruto: [{cell, n}] (registros) }
   T.criarQuadras = function criarQuadras(map) {
     const M = T.metrics, CORES = M.INDICE.cores;
+    const RGB = CORES.map((c) => (c ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null));
+    // Uma imagem nx × ny (1 pixel por célula, norte em cima) com a cor da classe; classe 0 fica transparente.
+    function montarImagem(d) {
+      const nx = d.grade.nx, ny = d.grade.ny, im = document.createElement('canvas'); im.width = nx; im.height = ny;
+      const x = im.getContext('2d'), id = x.createImageData(nx, ny), p = id.data;
+      for (let c = 1; c < CORES.length; c++) {
+        const [r, g, b] = RGB[c];
+        for (const cel of d.porClasse[c]) {
+          const col = cel % nx, lin = (cel - col) / nx; if (lin >= ny) continue;
+          const o = ((ny - 1 - lin) * nx + col) * 4; p[o] = r; p[o + 1] = g; p[o + 2] = b; p[o + 3] = 255;
+        }
+      }
+      x.putImageData(id, 0, 0); return im;
+    }
     class Overlay extends google.maps.OverlayView {
-      constructor() { super(); this.dados = null; this.canvas = null; }
-      onAdd() { this.canvas = document.createElement('canvas'); this.canvas.style.cssText = 'position:absolute;pointer-events:none;'; this.getPanes().overlayLayer.appendChild(this.canvas); }
+      constructor() { super(); this.dados = null; this.canvas = null; this.imagem = null; }
+      onAdd() { this.canvas = document.createElement('canvas'); this.canvas.style.cssText = 'position:absolute;pointer-events:none;opacity:' + OPACIDADE + ';'; this.getPanes().overlayLayer.appendChild(this.canvas); }
       onRemove() { if (this.canvas) this.canvas.remove(); this.canvas = null; }
       draw() {
         const proj = this.getProjection(), b = map.getBounds(), d = this.dados;
@@ -32,32 +46,25 @@
         const linIni = Math.max(0, Math.floor((sul - g.lat0) / s)), linFim = Math.floor((norte - g.lat0) / s);
         const yLin = new Map();
         const yDe = (lin) => { let y = yLin.get(lin); if (y === undefined) { y = proj.fromLatLngToDivPixel(new google.maps.LatLng(g.lat0 + lin * s, g.lon0)).y - pNE.y; yLin.set(lin, y); } return y; };
-        // Com zoom suficiente, cada célula ganha uma borda fina; longe, só a cor.
-        const borda = (g.passo * kx) >= 7;
-        ctx.strokeStyle = 'rgba(60,60,60,0.55)'; ctx.lineWidth = 1;
-        ctx.globalAlpha = OPACIDADE;
-        for (let c = 0; c < CORES.length; c++) {
-          ctx.fillStyle = CORES[c];
-          for (const cel of d.porClasse[c]) {
-            const col = cel % g.nx, lin = (cel - col) / g.nx;
-            if (col < colIni || col > colFim || lin < linIni || lin > linFim) continue;
-            const xa = (g.lon0 + col * s - oeste) * kx, xb = (g.lon0 + (col + 1) * s - oeste) * kx;
-            const yb = yDe(lin), ya = yDe(lin + 1); // ya < yb (norte é menor y)
-            const rx = Math.floor(xa), ry = Math.floor(ya), rw = Math.max(1, Math.ceil(xb - xa)), rh = Math.max(1, Math.ceil(yb - ya));
-            ctx.fillRect(rx, ry, rw, rh);
-            if (borda) ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
-          }
-        }
-        ctx.globalAlpha = 1;
+        // Degradê: a grade inteira vira uma imagem de 1 pixel por célula (montada uma vez), ampliada com suavização bilinear (as
+        // classes se misturam na passagem de uma para outra, sem degraus de quadrado) e um leve desfoque CSS. A transparência fica no canvas.
+        const cI = Math.min(colIni, g.nx - 1), cF = Math.min(colFim, g.nx - 1), lI = Math.min(linIni, g.ny - 1), lF = Math.min(linFim, g.ny - 1);
+        if (cF < colIni || lF < linIni) return;
+        if (!this.imagem) this.imagem = montarImagem(d);
+        const px = Math.max(0, Math.min(10, 0.45 * s * kx)); cv.style.filter = px > 0.5 ? 'blur(' + px.toFixed(1) + 'px)' : '';
+        const dTopo = yDe(lF + 1);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(this.imagem, cI, g.ny - 1 - lF, cF - cI + 1, lF - lI + 1, (g.lon0 + cI * s - oeste) * kx, dTopo, (cF - cI + 1) * s * kx, yDe(lI) - dTopo);
       }
     }
     const ov = new Overlay();
     return {
       cores: CORES,
       mostrar(dados) {
-        const porClasse = [[], [], [], [], []]; const porCelula = new Map();
-        for (const c of dados.celulas) { const k = M.classeIndice(c.n, dados.media); if (k >= 0) porClasse[k].push(c.cell); porCelula.set(c.cell, c.n); }
-        ov.dados = { ...dados, porClasse, porCelula };
+        const porClasse = CORES.map(() => []); const porCelula = new Map(), porDensidade = new Map();
+        for (const c of dados.celulas) { const k = M.classeDensidade(c.n, dados.cortes); if (k > 0) porClasse[k].push(c.cell); porDensidade.set(c.cell, c.n); } // classe 0 (abaixo da mediana) não é pintada
+        for (const c of dados.bruto) porCelula.set(c.cell, c.n);
+        ov.dados = { ...dados, porClasse, porCelula, porDensidade }; ov.imagem = null;
         if (!ov.getMap()) ov.setMap(map); else ov.draw();
       },
       esconder() { ov.setMap(null); },
@@ -68,9 +75,10 @@
         const g = d.grade, col = Math.floor((lng - g.lon0) / g.passo), lin = Math.floor((lat - g.lat0) / g.passo);
         const dentroDoRetangulo = col >= 0 && col < g.nx && lin >= 0 && lin < g.ny;
         const n = dentroDoRetangulo ? d.porCelula.get(lin * g.nx + col) || 0 : 0;
-        if (n > 0) return { cobertura: 'com_registro', n, razao: d.media > 0 ? n / d.media : null, classe: M.classeIndice(n, d.media) };
-        if (!g.cobertura) return { cobertura: 'desconhecida', n: 0, razao: null, classe: -1 };
-        return { cobertura: dentroDoRetangulo && M.celulaCoberta(g.cobertura, col, lin) ? 'sem_registro' : 'fora', n: 0, razao: null, classe: -1 };
+        const classe = dentroDoRetangulo ? M.classeDensidade(d.porDensidade.get(lin * g.nx + col) || 0, d.cortes) : -1;
+        if (n > 0) return { cobertura: 'com_registro', n, classe };
+        if (!g.cobertura) return { cobertura: 'desconhecida', n: 0, classe: -1 };
+        return { cobertura: dentroDoRetangulo && M.celulaCoberta(g.cobertura, col, lin) ? 'sem_registro' : 'fora', n: 0, classe: dentroDoRetangulo ? classe : -1 };
       },
     };
   };

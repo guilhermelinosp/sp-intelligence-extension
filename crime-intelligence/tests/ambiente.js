@@ -10,7 +10,7 @@ class No {
   addEventListener(e, f) { (this.ouvintes[e] ||= []).push(f); } attachShadow() { return (this.shadow = new No('#shadow')); }
   clique() { (this.ouvintes.click || []).forEach((f) => f({})); }
   remove() { this.isConnected = false; if (this.pai) this.pai.filhos = this.pai.filhos.filter((f) => f !== this); }
-  getContext() { return new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(16) }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); }
+  getContext() { return new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(16) }) : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(Math.min(w * h * 4, 1 << 20)) }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); }
   achar(fn, out = []) { if (fn(this)) out.push(this); this.filhos.forEach((f) => f.achar && f.achar(fn, out)); if (this.shadow) this.shadow.achar(fn, out); return out; }
 }
 
