@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Trilhos SP",
-  "version": "1.7.0",
-  "description": "Mostra, nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft, as estações de metrô e trem mais próximas de cada imóvel (linha e distância em linha reta), com filtro por faixa e comparação. Inclui linhas e estações no mapa e a camada Crime Intelligence (SSP-SP, 2026, últimos 90 dias).",
+  "version": "1.7.1",
+  "description": "Mostra, nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft, as linhas e estações de metrô e trem e a camada Crime Intelligence (SSP-SP, 2026, últimos 90 dias: densidade de registros). Só camadas no mapa; os pontos dos imóveis ficam por conta de cada site.",
   "browser_specific_settings": {
     "gecko": {
       "id": "trilhos-sp@local",
@@ -16,25 +16,8 @@
         "https://www.zapimoveis.com.br/*",
         "https://www.quintoandar.com.br/*",
         "https://www.imovelweb.com.br/*",
-        "https://loft.com.br/*",
-        "https://www.loft.com.br/*"
-      ],
-      "js": [
-        "imoveis/proximidade.js",
-        "imoveis/fontes.js",
-        "imoveis/coletor.js"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": [
-        "https://www.vivareal.com.br/*",
-        "https://www.zapimoveis.com.br/*",
-        "https://www.quintoandar.com.br/*",
-        "https://www.imovelweb.com.br/*",
-        "https://loft.com.br/*",
-        "https://www.loft.com.br/*"
+        "https://www.loft.com.br/*",
+        "https://loft.com.br/*"
       ],
       "js": [
         "stations.js",
@@ -44,8 +27,7 @@
         "crime-intelligence/data/base.js",
         "crime-intelligence/data-loader.js",
         "crime-intelligence/visualization/quadras.js",
-        "crime-intelligence/visualization/layer.js",
-        "imoveis/camada.js"
+        "crime-intelligence/visualization/layer.js"
       ],
       "run_at": "document_idle",
       "world": "MAIN"
