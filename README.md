@@ -3,8 +3,7 @@
 Extensão de navegador (Firefox, Manifest V3) para inteligência imobiliária em São Paulo. Enriquece o mapa dos portais **VivaReal, ZAP Imóveis, QuintoAndar, Imovelweb e Loft** (todos Google Maps) com:
 
 - **Transporte**: linhas de metrô, trem (CPTM) e monotrilho desenhadas, e 193 estações (clique na estação para o raio de 800 m). Traçado: GeoSampa (Prefeitura de SP); estações: OpenStreetMap.
-- **Demarcação de regiões**: contorno e nome de municípios (IBGE) e distritos de São Paulo (GeoSampa).
-- **Crime Intelligence**: heatmap e regiões coloridas com registros de boletins de ocorrência da SSP-SP (2026), filtros por categoria e período, indicadores, fonte e metodologia. Detalhes em [`crime-intelligence/README.md`](crime-intelligence/README.md).
+- **Crime Intelligence**: índice por célula de ≈ 110 m (registros ÷ média, em cores translúcidas), heatmap e regiões (municípios/distritos) coloridas, com registros de boletins de ocorrência da SSP-SP (2026), filtros por categoria e período, indicadores, fonte e metodologia. Não há demarcação de bairros: o Google Maps já mostra. Detalhes em [`crime-intelligence/README.md`](crime-intelligence/README.md).
 
 ## Instalar (Firefox)
 
@@ -18,17 +17,18 @@ A extensão não é assinada, então a instalação temporária some ao fechar o
 
 | Caminho | O que é |
 |---|---|
-| `manifest.json`, `content.js` | extensão e localizador do mapa (reutilizado pelos módulos) |
+| `manifest.json`, `content.js` | extensão; transporte e descoberta do mapa (instância por mapa, reutilizada pelos módulos) |
 | `stations.js`, `lines.js` | dados de transporte (gerados por `tools/`) |
 | `crime-intelligence/` | módulo de criminalidade, dados e testes |
 | `tools/` | geração dos dados de transporte (`build*.mjs`) e pipeline de criminalidade (`tools/crime/`) |
+| `docs/`, `AGENTS.md` | auditoria, decisões, histórico por versão e guia para agentes |
 
 ## Testes
 
-`node --test crime-intelligence/tests/` (34 testes: domínio, classificação, geometria, leitor XLSX, integridade dos dados, demarcação).
+`node --test crime-intelligence/tests/` (domínio, classificação, geometria, leitor XLSX, validação de datas, cobertura geográfica, consistência dos dados, ciclo de vida da camada, descoberta do mapa). A contagem atual está em `AGENTS.md`.
 
 ## Limitações
 
-A renderização nos portais foi validada por injeção em navegador headless para o transporte; a camada Crime Intelligence e a demarcação ainda precisam de validação visual em navegador. Dados de crime: apenas 2026, Grande São Paulo. Ver `crime-intelligence/README.md`.
+A renderização foi validada à mão em navegador headless nos cinco portais (ver `docs/CHANGELOG.md`); não há teste automatizado de renderização real. As células são uma grade regular de ≈ 110 m, não os quarteirões cadastrais. Dados de crime: apenas 2026, Grande São Paulo. Ver `crime-intelligence/README.md`.
 
 Os dados são públicos (SSP-SP, IBGE, GeoSampa, OpenStreetMap); cite as fontes ao reutilizar.

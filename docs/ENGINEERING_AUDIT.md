@@ -1,48 +1,68 @@
-# Auditoria de engenharia — Trilhos SP (v1.6.4)
+# Auditoria de engenharia — Trilhos SP (1.6.5)
 
 Ver também: `AGENTS.md` (guia), `docs/CHANGELOG.md` (etapas), `docs/DECISIONS.md` (decisões).
+Base: commit `9eb732e` (1.6.4) + working tree da 1.6.5 (não commitado). Cada afirmação abaixo foi conferida no código ou medida; o que não foi feito está em "Pendências".
 
-Base: código no working tree em 2026-12-08 (alterações ainda não commitadas). Tudo abaixo foi conferido no código; o que não foi feito está em "Pendências".
-
-## Arquitetura atual
-- `content.js` (mundo MAIN): descobre a instância do Google Maps (hook de `Map.prototype` + varredura da árvore React a partir de `.gm-style`), desenha linhas/estações e expõe `window.__TRILHOS__.{getMap, aoMudarMapa}`.
-- `crime-intelligence/`: `domain/metrics.js` (puro, testável em Node), `data/base.js` (dados estáticos, `window.__CRIME_BASE__`), `data-loader.js`, `visualization/{quadras,heatmap,choropleth,ui,layer}.js`.
-- `tools/crime/`: pipeline Node sem dependências (XLSX por `unzip -p` → agregação → `merge.mjs` → JSON + `base.js`). Planilhas brutas ficam em `tools/crime/data/` (git-ignorado).
-- Um único `content_scripts` para os 5 portais; não há adaptadores por portal.
-- Mudança de produto nesta rodada: sem demarcação de bairros/municípios (o Google Maps já mostra); modo principal = índice por quarteirão (célula 0,001° ≈ 110 m) colorido pela razão à média.
-
-## Achados
-| Id | Sev. | Onde | Evidência | Estado |
+## Achados e estado
+| Id | Sev. | Onde | Causa raiz (evidência) | Estado |
 |---|---|---|---|---|
-| A1 | P0 | `layer.js` `iniciar` | `if (mapa === map \|\| iniciando) return;` descartava o mapa novo durante uma inicialização em curso; sem limpeza de listeners | **Corrigido**: geração (`gen`), `desmontar()`, idempotência, retry limitado, `destruir()`. 11 testes em `tests/ciclo.test.js` |
-| A2 | P0 | `build-part.mjs` | `serialMes = Int16Array(60000)`: serial ≥ 60000 ou fracionário dava `undefined`; `undefined < 0` e `>= NM` são falsos ⇒ registro aceito com índice inválido (contagem corrompida) | **Corrigido**: `tools/crime/datas.mjs` valida e devolve `{ok,motivo}`; motivos contados em `qualidade.json` (`sem_data_ocorrencia`, `data_invalida`, `fora_janela`). `tests/datas.test.mjs` |
-| A3 | P1 | `xlsx.mjs` | exit code do `unzip` ignorado; `<row>` sem `r` era descartada em silêncio; XML truncado aceito; entidade hex não decodificada | **Corrigido** + 7 testes |
-| A4 | P1 | `metrics.test.js` | `assert.deepEqual(M.quebras([5,5,5],5), [5].slice(0,0).concat(M.quebras(...)))` comparava a função com ela mesma | **Corrigido** (esperado explícito `[5]`) |
-| A5 | P1 | `content.js` | `montar()` sem `.catch`; listener `zoom_changed` nunca removido | **Corrigido** |
-| A6 | P1 | `content.js` | descoberta depende de hook em `Map.prototype` e de campos internos do React | **Não alterado** (ver riscos) |
-| A7 | P2 | indicadores | distritos (ponto-em-polígono, só com coordenada) ≠ município (CD_IBGE) | Documentado na UI/README; não forçar igualdade |
-| A8 | P2 | dados | coordenadas aproximadas (ex.: delegacia) concentram até ~500 registros numa célula de 110 m | Nota na UI; investigar filtro por coordenada repetida |
-| A9 | P3 | heatmap | recálculo de canvas completo por `draw()` | Não medido no navegador; agregação medida em Node: ~6 ms (3 meses, 285 mil entradas) — não é gargalo |
+| F1 | P1 | `content.js` ciclo | `if (mapaVivo && botão) return`: com o mapa antigo ainda conectado, nunca procurava outro; mapa trocado no mesmo elemento DOM não era detectado | **Corrigido**: a cada ciclo consulta as instâncias capturadas (barato); maior área vence, empate pela mais recente. Testes `transporte.test.js` 4, 6 |
+| F2 | P1 | `content.js` `montar` | `montando` global descartava montagem de instância nova; `montar` lia `map` global (podia mudar durante o `await`) | **Corrigido**: instância com geração e flag `morto`; `descartar` limpa marcadores, linhas, círculo, listener. Testes 4, 5, 7, 10 |
+| F3 | P1 | `content.js` `importLibrary` | rejeição não tratada impedia desenhar as estações | **Corrigido**: cai para marcadores legados; `.catch` na montagem. Teste 8 |
+| F4 | P1 | `quadras.js` `consultar` | só testava o retângulo da grade; mar e outros municípios respondiam "sem registro" | **Corrigido**: máscara de cobertura + três estados. `cobertura.test.mjs`; validado por clique real no VivaReal |
+| F5 | P1 | `merge.mjs` | `ocorrenciasPosterioresAoFim` somava o mesmo registro em município, distrito e grade (hoje 0: latente) | **Corrigido** |
+| F6 | P1 | `build-part.mjs` (comentário) | dizia que `NUM_BO` "nunca é lido"; é lido para a chave de dedup | **Corrigido** o texto e as docs; comportamento inalterado |
+| F7 | P1 | `dados.test.mjs` | a partição das linhas lidas não incluía `data_invalida` (quebraria com dado ruim) | **Corrigido** |
+| F8 | P2 | interface/docs | "quarteirão" para uma grade regular | **Corrigido** (D13) |
+| F9 | P2 | READMEs | demarcação removida ainda descrita; contagens de testes 34/38/64 | **Corrigido**; contagem só em `AGENTS.md` |
+| F10 | P2 | dados | células com centenas de registros. Investigado: a maior (-23,5345; -46,6355, junto à Estação da Luz; inspeção visual no mapa) tem 1035 em 10 meses, 936 de "furto - outros", crescente e estável; as 12 maiores são quase só furto e ficam em polos (Luz, Barra Funda, Pinheiros etc., por coordenada, sem inspeção individual). Medição sobre `grade.json` (todas as categorias): de 163 células com ≥100 registros, 13 têm um único mês ≥50 registros e ≥5× a mediana mensal; a mais extrema (-23,5675/-46,6485, região da Av. Paulista) tem 247 em 10/2026 e ≤4 nos meses anteriores. Padrão de evento pontual ou lote de coordenadas; a causa não foi verificada contra os boletins. Como o último mês entra nas janelas de 30/90 dias, esses picos distorcem o índice local nessas janelas | **Documentado**: provavelmente real em terminais; picos irregulares possivelmente lotes; nada filtrado |
+| F11 | P2 | pipeline | dedup só dentro de cada aba | **Documentado** |
+| F12 | P3 | `tools/q.txt`, `q2.txt` | consultas Overpass sem referência em código; mantidas como procedência das estações | Mantidas |
 
-Fase 4 (ponte `postMessage`): obsoleta. `bridge.js` foi removido na v1.5.1; os dados são script estático, sem mensagens entre mundos.
-Fase 8 (rótulos por centroide): obsoleta; `demarcacao.js` foi removido a pedido.
+Já corrigidos na rodada anterior (1.6.0): corrida de inicialização em `layer.js`; datas do Excel (`Int16Array(60000)`); leitor XLSX.
 
-## Segurança (revisão estática)
-- `grep` por `innerHTML`, `eval`, `new Function`, `postMessage` no código próprio: nenhuma ocorrência. Painel monta DOM com `createElement`/`textContent` em Shadow DOM.
-- Permissões do manifest: apenas `content_scripts` nos 5 domínios; sem `permissions`/`host_permissions`.
-- Superfície nova: `window.__TRILHOS__` e `window.__CRIME_BASE__` (mundo MAIN, legíveis pela página). Dados são públicos; risco é de integridade (a página pode sobrescrevê-los). Mitigação não aplicada.
-- Privacidade: só contagens; sem `NUM_BO`/logradouro nas saídas (teste em `dados.test.mjs`). Célula de 110 m não é endereço, mas pode ficar próxima de um local identificável em categorias raras (ex.: homicídio): risco residual aceito por serem dados já públicos na SSP-SP.
+## Cobertura geográfica (Fase 3)
+Máscara calculada em `tools/crime/cobertura.mjs` (varredura por linha em 3 cortes por célula, união por município, buracos por par-ímpar), 823 linhas, ~12 KB. Fronteira inclusiva (precisão ~1 célula). Consistência medida: 20 de 88.406 células com registro (21 registros) ficam fora da máscara, por serem coordenadas na borda ou fora dos polígonos simplificados (tolerância 0,0004°); o painel trata célula com registro como coberta.
 
-## Riscos técnicos
-1. Quebra por atualização dos portais (descoberta do mapa). Mitigação parcial: tratamento de erro e retry na camada; descoberta em si não foi isolada nem testada.
-2. `base.js` ≈ 5 MB carregado em toda página dos portais.
-3. Último mês dos dados incompleto (atraso de registro).
+## Contexto MAIN (Fase 5)
+Decisão: manter. Motivos (análise, **não prototipado**): o `OverlayView` do heatmap/células é uma subclasse de classe da página, o que exige código no mundo da página; um content script isolado só alcançaria o mapa por `wrappedJSObject`/`exportFunction`, e os dados chegariam por mensagens, ou seja, a ponte que falhava em silêncio na 1.5.0. Exposição atual: `window.__TRILHOS__`, `window.__CRIME_BASE__`, `window.TrilhosCrime` (inclui `camada.destruir`): a página hospedeira (ou outro script dela) pode ler, alterar os dados ou desligar a camada. Impacto: integridade e disponibilidade da própria extensão; os dados são públicos e não há permissões nem credenciais. Mitigação possível e não aplicada: congelar objetos (a página ainda poderia substituir as propriedades de `window`). Código próprio sem `innerHTML`, `eval`, `new Function`, `postMessage`, `document.write` (grep) e sem `permissions` no manifest.
 
-## TypeScript
-Não recomendado agora: ~1,3 mil linhas, sem build. Migrar exigiria bundler e alteraria a distribuição por pouco ganho; JSDoc + testes cobrem o essencial. Reavaliar se o código passar de ~5 mil linhas ou ganhar build.
+## Medições (Fase 6) — Node 26, `crime-intelligence/data/base.js`
+| Item | Valor |
+|---|---|
+| Tamanho | 3.373.125 bytes (0,66 MB gzip, só referência: o arquivo é local, sem transferência) |
+| Leitura a frio (vm) | máx. ~36 ms (1ª execução); medianas das seguintes ~1 ms (cache do V8, não representa a 1ª página) |
+| `JSON.parse` por parte | grade 5,3 ms; distritos 0,5 ms; municípios 0,2 ms |
+| Heap após carregar | ~15 MB |
+| `agregarGrade` (todas as categorias) | 3 meses 4,4 ms; 10 meses 8,7 ms |
+| `agruparGrade` 5× (1ª vez do heatmap) | ~25 ms |
+| Células com registro (3 meses) | 45.499 |
+Limites: esta tabela é de Node; as medições no Firefox estão na seção seguinte.
+Decisão: **manter o script estático**. Carregar sob demanda exigiria ponte entre mundos ou `web_accessible_resources` + URL de extensão acessível à página (expõe o id da extensão e reintroduz o risco da 1.5.0) para economizar ~36 ms e ~15 MB. Sem backend, CDN, dependências ou bundler. Reavaliar se o arquivo ultrapassar ~10 MB ou se houver queixa de lentidão medida no Firefox.
 
-## Pendências
-- Isolar/testar a descoberta do mapa (`content.js`) e adaptadores por portal (Fase 2).
-- Medir `draw()` do heatmap/quarteirões no navegador antes de otimizar (Fase 3).
-- Validar `quadras` nos outros 4 portais.
-- Estrutura `src/` proposta: migração incremental não iniciada.
+## Medições no Firefox (headless, VivaReal, extensão 1.6.6, marcas `performance.mark`)
+| Item | Valor |
+|---|---|
+| Execução de `base.js` (marca `trilhos:crime-inicio` → `trilhos:crime-dados`) | ~5 ms |
+| Painel disponível | ~2,7 s após o início da navegação, dos quais ~1,5 s eram espera do primeiro ciclo de descoberta (corrigido na 1.6.6 com ciclos antecipados em 0/300/700/1100 ms) |
+| Painel → primeiro desenho | ~31 ms |
+| Trocar período (agregação + canvas) | 20–70 ms |
+| `setZoom`+`setCenter` até 2 quadros | 15–70 ms |
+Só uma execução por item, rede e CPU do ambiente de teste; ordem de grandeza, não benchmark estatístico. O custo de ~36 ms do Node era de leitura a frio e não se repete no Firefox: a decisão de manter o `base.js` estático se reforça.
+
+## Dados e privacidade (Fase 7)
+- Lidos em memória: `NUM_BO`, `ANO_BO`, `NOME_DELEGACIA` (só dedup), `DATA_OCORRENCIA_BO`, `LATITUDE`, `LONGITUDE`, `RUBRICA`, `NATUREZA_APURADA`, `MES/ANO_ESTATISTICA`, `CD_IBGE`. Não lidos: logradouro e número.
+- Persistido em `part-*.json` (local, git-ignorado) e entregue à extensão: só contagens. Teste verifica chaves e ausência de identificadores.
+- Identidades verificadas nos dados reais (testes): linhas lidas = soma dos destinos; soma municipal + posteriores = aceitas; aceitos espaciais = coordenada inválida + válida; válidas = fora da grade + na grade; soma da grade por categoria = "na grade"; distritos ≤ município de SP; descartados (sem distrito 216, fora da grade 835, coordenada inválida 68.457) contabilizados.
+- Ausência x zero: a grade só guarda células com registro; fora da cobertura é "sem informação"; categorias sem coordenada não têm série espacial.
+
+## Validação em navegador (Fase 8)
+Manual, via browser MCP em Firefox headless, extensão 1.6.5, 2026-12-08: VivaReal, ZAP (após "Abrir mapa"), QuintoAndar, Imovelweb e Loft: mapa encontrado (`fonte() === 'react'` em todos), painel criado, sem aviso de erro, botão de transporte presente. VivaReal, ZAP, QuintoAndar, Imovelweb e Loft inspecionados em captura de tela na 1.6.6 (painel, células/heatmap, linhas e estações visíveis; a Loft mostra células coloridas, QuintoAndar e Imovelweb têm células pequenas por causa do zoom). Cliques reais no VivaReal: centro de SP → "7 registros… 4,42× a média"; mar e interior fora da RMSP → "Fora da área coberta". Não validados: troca de instância em portal real e zoom/pan com gestos do usuário (só `setZoom`/`setCenter` programáticos). Não há teste de renderização automatizado (D17).
+
+## Riscos e pendências
+1. Quebra por atualização dos portais (descoberta do mapa): testes cobrem a lógica com simulação, não os portais reais.
+2. Medições no Firefox são de uma execução em headless; não há medição em janela real nem em máquina lenta.
+3. Troca de instância e dois mapas simultâneos testados só com simulação.
+3b. Em Imovelweb o zoom inicial é regional e as células de 110 m ficam quase invisíveis; só o painel e as linhas aparecem até aproximar (comportamento esperado, não corrigido).
+4. Células com centenas de registros: investigar a origem das coordenadas antes de filtrar.
+5. Estrutura `src/` e TypeScript: não migrar (D9); reavaliar acima de ~5 mil linhas ou se houver build.

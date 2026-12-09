@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Trilhos SP",
-  "version": "1.6.4",
+  "version": "1.6.6",
   "description": "Linhas de metrô e trem, estações, demarcação de regiões e camada Crime Intelligence (dados públicos da SSP-SP, 2026) nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft.",
   "browser_specific_settings": {
     "gecko": {

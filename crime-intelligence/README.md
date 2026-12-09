@@ -13,14 +13,17 @@ tools/crime/                 pipeline offline (Node, sem dependências)
   fetch-ibge.mjs             população (Censo 2022, estimativas) e malha municipal (IBGE)
   fetch-distritos.mjs        96 distritos de SP (GeoSampa)
   build-part.mjs <ano>       agrega UM arquivo anual (validação de colunas, dedup, qualidade)
-  merge.mjs                  gera os JSON da extensão
+  cobertura.mjs              máscara de cobertura da grade (células tocadas pelos municípios da RMSP)
+  datas.mjs                  validação do serial de data do Excel
+  merge.mjs                  gera os JSON e o base.js da extensão
 crime-intelligence/
   domain/metrics.js          cálculos puros (janelas, variação, taxa, grade, quantis); roda no navegador e no Node
   data/*.json                saída do pipeline: meta, municipios, distritos, grade, qualidade (inspeção e testes)
   data/base.js               os mesmos dados como script estático (window.__CRIME_BASE__), que a extensão carrega
   data-loader.js             entrega os dados de base.js às camadas
-  visualization/heatmap.js   mapa de calor próprio (OverlayView + canvas)
-  visualization/choropleth.js  regiões coloridas por quantis
+  visualization/quadras.js   índice por célula de 110 m (OverlayView + canvas); o arquivo mantém o nome histórico
+  visualization/heatmap.js   mapa de calor próprio (OverlayView + canvas), sobre a grade agregada em 0,005°
+  visualization/choropleth.js  regiões coloridas pela razão à média da área
   visualization/ui.js        painel em Shadow DOM
   visualization/layer.js     controlador (estado, filtros, viewport, indicadores)
   tests/                     node --test crime-intelligence/tests/
@@ -47,34 +50,34 @@ Disponíveis: roubo (exceto veículo/carga), roubo de carga, roubo de veículo, 
 
 Não disponíveis neste arquivo: roubo/furto de celular, roubo a residência e a estabelecimento comercial (o campo de local muda de vocabulário entre anos, então derivar daria série inconsistente), morte decorrente de intervenção policial (0 registros).
 
-Granularidade por categoria: crimes sexuais **só por município** (coordenada e endereço mascarados pela fonte). Demais: município, distrito (via coordenada) e grade de ~550 m, **somente os boletins com coordenada válida** (a cobertura por categoria está em `qualidade.json` e no painel).
+Granularidade por categoria: crimes sexuais **só por município** (coordenada e endereço mascarados pela fonte). Demais: município, distrito (via coordenada) e grade de ~110 m (células regulares, **não são quarteirões cadastrais**), **somente os boletins com coordenada válida** (a cobertura por categoria está em `qualidade.json` e no painel).
 
 ## Indicadores
+
+**Índice por célula** = registros da célula ÷ média das células que tiveram registro no período (Grande SP inteira), em 5 classes (abaixo de 0,5×, 0,5×–1×, 1×–2×, 2×–4×, 4× ou mais). Ao clicar numa célula o painel distingue três situações: *com registro*, *dentro da cobertura mas sem registro com coordenada* e *fora da cobertura* (sem informação; não é zero). A cobertura é a máscara das células tocadas pelos polígonos dos 39 municípios (`meta.grade.cobertura`), fronteira inclusiva com precisão de cerca de uma célula.
 
 Total, por categoria, por período (30 dias = último mês; 90 dias; 6 meses; 12 meses), variação contra o período anterior de mesma duração, taxa por 100 mil habitantes (municípios), densidade por km² (distritos), área visível do mapa. Períodos de 3 e 5 anos ficam desabilitados (histórico de 2026 apenas). Cada resultado carrega fonte, janela, metodologia e limitações (`meta.json`).
 
 ## Decisões
 
-1. **Sem dados pessoais**: o pipeline não lê endereço nem número do boletim para a saída; só contagens (município, distrito, célula de grade). O teste `dados.test.mjs` verifica que nenhuma chave de dado pessoal chega aos arquivos.
+1. **Sem dados pessoais na saída**: o pipeline **lê** `NUM_BO`, `ANO_BO` e `NOME_DELEGACIA` em memória, só para a chave de deduplicação (conjunto por aba, descartado ao fim da aba, nunca gravado); `LATITUDE`/`LONGITUDE` são lidas e convertidas em índice de célula/distrito; logradouro e número não são lidos. A saída contém só contagens (município, distrito, célula, categoria, mês). `dados.test.mjs` verifica que nenhuma chave de dado pessoal chega aos arquivos gerados nem ao `part-*.json` local.
 2. **Data de ocorrência, não de registro**, para as séries. Ocorrências antes de 2026 (registradas em 2026) ficam fora e são contadas no relatório de qualidade.
 3. **Heatmap próprio** em canvas: os portais não carregam a biblioteca `visualization` do Google (descontinuada).
 4. **Distritos pela coordenada** (ponto-em-polígono), nunca pelo nome do bairro nem pela delegacia. Áreas policiais não são mostradas como bairros.
 5. **Sem taxa quando falta denominador**: distritos não têm população oficial compatível incorporada; taxa só em municípios.
-6. **Dados como script estático** (`base.js`, ~1,7 MB) em vez de `fetch` por ponte entre mundos do navegador: menos partes móveis e sem dependência de permissões de recurso da extensão. Custo: o script é lido em toda página dos portais.
+6. **Dados como script estático** (`base.js`, 3,4 MB; ~0,66 MB comprimido) em vez de `fetch` por ponte entre mundos do navegador: menos partes móveis e sem dependência de permissões de recurso da extensão. Custo medido em Node: ~36 ms de leitura a frio, ~15 MB de heap; o script é lido em toda página dos portais. Ver `docs/ENGINEERING_AUDIT.md`.
+7. **Terminologia**: a interface fala em *célula* (grade regular de ≈ 110 m), nunca em quarteirão, porque não há geometria cadastral de quadras nos dados.
 
 ## Testes
 
-`node --test crime-intelligence/tests/` (38 testes): classificação, geometria, leitor XLSX (fixture sintética gerada no teste), cálculos do domínio (janelas, variação, taxa, grade, quantis), integridade dos dados gerados (escopo 2026, 39 municípios, 96 distritos, privacidade, coerência do relatório de qualidade) e `camada.test.js`, que executa a pilha completa (dados, painel, demarcação, heatmap, regiões) sobre um DOM e um Google Maps simulados.
+`node --test crime-intelligence/tests/` (o número de testes é o que o próprio comando imprime; `AGENTS.md` registra a contagem na data da última revisão). Cobre: classificação, geometria, leitor XLSX (fixtures sintéticas geradas no teste, incluindo entradas inválidas), validação de datas, cálculos do domínio, máscara de cobertura (geometria sintética e dados reais), consistência entre níveis dos dados gerados e privacidade, ciclo de vida da camada (`ciclo.test.js`), descoberta do mapa e transporte (`transporte.test.js`) e a pilha completa de visualização (`camada.test.js`). Os testes de DOM/Maps usam simulações (`tests/ambiente.js`).
 
-Não automatizado: o desenho nos pixels do navegador (canvas do heatmap, polígonos e rótulos reais do Google Maps) nos portais.
+Não automatizado: o desenho nos pixels do navegador. A validação visual foi feita à mão com navegador headless (ver `docs/CHANGELOG.md`).
 
 ## Limitações conhecidas
 
-Ver `data/meta.json` (campo `limitacoes`), exibidas no painel. Resumo: subnotificação, últimos meses incompletos, ~um quarto dos registros sem coordenada, só 2026, sem celulares/residência/comércio/intervenção policial, SINESP não integrado, renderização não validada em navegador nesta rodada.
+Ver `data/meta.json` (campo `limitacoes`), exibidas no painel. Resumo: subnotificação, últimos meses incompletos, ~um quarto dos registros sem coordenada, só 2026, sem celulares/residência/comércio/intervenção policial, SINESP não integrado, deduplicação só dentro de cada aba, poucas células com centenas de registros (compatível com grandes terminais; picos mensais irregulares em algumas podem ser coordenadas repetidas em lote; não verificado), e células regulares que não correspondem a quarteirões reais.
 
-## Alterações da v1.6 (2026-12-08)
-- Modo principal **Quarteirões (índice)**: grade de 0,001° (≈ 110 m), cor sólida pela razão registros ÷ média das células com registro (5 classes). Clique no mapa mostra o quarteirão. O heatmap agrega a mesma grade em 0,005°.
-- Regiões (municípios/distritos) usam a mesma escala: razão à média da área (taxa agregada ou densidade agregada).
-- Removida a demarcação de bairros/municípios (o Google Maps já mostra).
-- Pipeline: datas validadas em `tools/crime/datas.mjs`; descartes contados em `qualidade.json`.
-- Auditoria técnica: `docs/ENGINEERING_AUDIT.md`.
+## Histórico
+
+A história por versão está em `../docs/CHANGELOG.md` e as decisões em `../docs/DECISIONS.md`; este README descreve apenas o estado atual.

@@ -1,5 +1,20 @@
 # CHANGELOG — etapas do projeto (formato para agentes: versão, mudança, motivo, evidência)
 
+## 1.6.6 — (working tree; não commitado)
+- Marcas `performance.mark` (`trilhos:crime-inicio`, `crime-dados`, `painel`, `primeiro-desenho`) para medir no navegador.
+- `content.js`: ciclos de descoberta antecipados (0/300/700/1100 ms) além do intervalo de 1,5 s: o painel esperava o primeiro ciclo.
+- Medido no Firefox: `base.js` ~5 ms; trocar período 20–70 ms; zoom/pan 15–70 ms.
+- Investigação das células mais concentradas (ver `ENGINEERING_AUDIT.md` F10): 13 de 163 células com ≥100 registros têm pico de um único mês; limitação reescrita.
+
+## 1.6.5 — (working tree; não commitado) — revisão de engenharia
+- `content.js`: estado POR INSTÂNCIA (geração); `descartar` remove marcadores, linhas, círculo e listener; montagem pendente de instância morta não desenha; instância mais recente vence mesmo no mesmo elemento DOM (antes `if (mapaVivo && botão) return` impedia achar o novo); falha de `importLibrary` cai para marcadores legados; `.catch` em toda montagem; erro em ouvinte é isolado; `__TRILHOS__.fonte()`.
+- `quadras.consultar` distingue com registro / sem registro / fora da cobertura. Cobertura = máscara de células tocadas pelos municípios (`tools/crime/cobertura.mjs`, em `meta.grade.cobertura`, ~12 KB). Antes: só o retângulo da grade; área fora da RMSP respondia como "sem registro".
+- Terminologia: "quarteirão" → "célula de ≈ 110 m" na interface, legendas, mensagens e documentação.
+- Pipeline: `ocorrenciasPosterioresAoFim` contava o mesmo registro em município, distrito e grade (hoje 0, latente); `qualidade.grade` registra células/registros fora da máscara (20 células, 21 registros); comentário de privacidade de `build-part.mjs` corrigido (NUM_BO/NOME_DELEGACIA SÃO lidos, só para dedup); metodologia/limitações regeneradas.
+- Testes: 64 → 92 (transporte 12, cobertura 8, consistência dos dados 8; `dados.test.mjs` passou a exigir `data_invalida` na partição das linhas lidas).
+- Medições (Node): `base.js` 3,37 MB (0,66 MB gzip), leitura a frio ~36 ms, heap ~15 MB, agregação 3 meses ~4,4 ms, `agruparGrade` ~25 ms. Validação visual manual nos 5 portais (headless).
+- Docs: READMEs sem demarcação nem contagens de testes defasadas; auditoria reescrita. Correção: `base.js` tem 3,4 MB (textos anteriores diziam ~5 MB).
+
 ## 1.6.4 — f18d5f9 — preenchimento translúcido
 - Mudança: `OPACIDADE` 0,45 em `quadras.js`; `fillOpacity` 0,45 em `choropleth.js` (sem dado: 0,1); borda cinza (rgba 60,60,60,.55).
 - Motivo: o usuário não queria que as cores cobrissem as ruas. Evidência: captura no VivaReal com nomes de ruas visíveis por baixo; 64 testes.
