@@ -14,7 +14,7 @@ class No {
   achar(fn, out = []) { if (fn(this)) out.push(this); this.filhos.forEach((f) => f.achar && f.achar(fn, out)); if (this.shadow) this.shadow.achar(fn, out); return out; }
 }
 
-const ORDEM = ['data/base.js', 'domain/metrics.js', 'data-loader.js', 'visualization/heatmap.js', 'visualization/choropleth.js', 'visualization/quadras.js', 'visualization/ui.js', 'visualization/layer.js'];
+const ORDEM = ['data/base.js', 'domain/metrics.js', 'data-loader.js', 'visualization/quadras.js', 'visualization/layer.js'];
 
 // opcoes.auto: se true, aoMudarMapa entrega o mapa na hora (como o módulo de transporte faz).
 function ambiente(opcoes = {}) {
@@ -33,7 +33,7 @@ function ambiente(opcoes = {}) {
     getMap() { return this._m || null; } getPanes() { return { overlayLayer: new No('div') }; }
     getProjection() { return { fromLatLngToDivPixel: (l) => ({ x: l.lng() * 1000, y: -l.lat() * 1000 }) }; }
   }
-  const forma = (lista) => class { constructor(o) { this.o = o; this.map = o.map || null; lista.push(this); } setMap(m) { this.map = m; } setOptions(o) { Object.assign(this.o, o); } setLabel(l) { this.rotulo = l; } addListener() { return {}; } };
+  const forma = (lista) => class { constructor(o) { this.o = o; this.map = o.map || null; lista.push(this); } setMap(m) { this.map = m; } setOptions(o) { Object.assign(this.o, o); } setLabel(l) { this.rotulo = l; } addListener(ev, fn) { (this.ouv ||= {})[ev] = fn; return {}; } clicar() { this.ouv && this.ouv.click && this.ouv.click({}); } };
   // --- Google Maps simulado: Map (com os métodos que a extensão intercepta), Polyline, Circle, Point, importLibrary
   rec.linhas = []; rec.circulos = []; rec.avancados = []; rec.mapasGoogle = [];
   rec.importLibrary = () => Promise.resolve({ AdvancedMarkerElement: class { constructor(o) { this.o = o; this.map = null; rec.avancados.push(this); } addListener() { return {}; } } });

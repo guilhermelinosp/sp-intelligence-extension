@@ -5,9 +5,8 @@
   const ESTACOES = window.__ESTACOES_SP__ || [];
   const LINHAS = window.__LINHAS_SP__ || [];
   const RAIO_M = 800; // ~10 min a pé
-  const KEY = 'trilhos-sp-visivel';
   const AREA_MIN = 40000;
-  let visivel = localStorage.getItem(KEY) !== '0';
+  const visivel = true; // linhas e estações ficam sempre ligadas (sem botão)
   let atual = null, gen = 0, uso = 0, advLibP = null;
   const capturados = new Map(); // instância do Google Maps -> ordem do último uso (a mais recente vence empates)
   // Ponte para outros módulos (ex.: Crime Intelligence) reutilizarem o mapa já localizado, sem recriar a descoberta.
@@ -165,30 +164,9 @@
     avisar(map);
   }
 
-  function botao() {
-    if (document.getElementById('trilhos-sp-btn') || !document.body) return;
-    const b = document.createElement('button');
-    b.id = 'trilhos-sp-btn';
-    const txt = () => (b.textContent = visivel ? 'Linhas e estações: ligado' : 'Linhas e estações: desligado');
-    txt();
-    b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;padding:8px 12px;border-radius:18px;border:1px solid #888;background:#fff;color:#111;font:600 12px system-ui;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);';
-    b.onclick = () => {
-      visivel = !visivel;
-      localStorage.setItem(KEY, visivel ? '1' : '0');
-      if (atual) {
-        for (const m of atual.markers) m.show(visivel);
-        for (const t of atual.tracos) t.setMap(visivel ? atual.map : null);
-        if (!visivel && atual.circle) { atual.circle.setMap(null); atual.circle = null; atual.ativo = null; }
-      }
-      txt();
-    };
-    document.body.appendChild(b);
-  }
-
   // Um passo da descoberta. Barato: só consulta as instâncias já capturadas; a varredura React (cara) só roda sem mapa vivo.
   function ciclo() {
     try {
-      botao();
       if (!window.google || !google.maps || !google.maps.Map) return;
       ganchar();
       const cand = melhorCapturado();

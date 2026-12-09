@@ -102,9 +102,8 @@ test('11. falha na integração não derruba o ciclo: erro dentro de um ouvinte 
 test('12. integração com a camada de crime: ao substituir o mapa, a camada segue o novo e solta o antigo', com({}, async (a) => {
   const tick = a.carregarTransporte(ESTACOES, LINHAS); a.intervalos.forEach((f) => f()); // layer.js registra o ouvinte
   const div = grande(); const A = new google.maps.Map(div); usar(A); tick(); await esperar();
-  assert.ok(a.painel(), 'painel criado para A');
+  assert.ok([...a.ativos].some((o) => o.dados && o.dados.celulas), 'camada de crime ativa no mapa A');
   const B = new google.maps.Map(div); usar(B); tick(); await esperar();
-  const mapaA = a.listeners.filter((h) => h.mapa === A && !h.removido && (h.ev === 'idle' || h.ev === 'click')).length;
-  const mapaB = a.listeners.filter((h) => h.mapa === B && !h.removido && (h.ev === 'idle' || h.ev === 'click')).length;
-  assert.equal(mapaA, 0, 'camada soltou o mapa A'); assert.equal(mapaB, 2, 'camada ativa no mapa B');
+  const cel = [...a.ativos].filter((o) => o.dados && o.dados.celulas);
+  assert.equal(cel.length, 1, 'o overlay do mapa A foi solto e só o do B está ativo'); assert.equal(cel[0].getMap(), B);
 }));
