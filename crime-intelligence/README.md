@@ -22,10 +22,7 @@ crime-intelligence/
   data/base.js               os mesmos dados como script estático (window.__CRIME_BASE__), que a extensão carrega
   data-loader.js             entrega os dados de base.js às camadas
   visualization/quadras.js   índice por célula de 110 m (OverlayView + canvas); o arquivo mantém o nome histórico
-  visualization/heatmap.js   mapa de calor próprio (OverlayView + canvas), sobre a grade agregada em 0,005°
-  visualization/choropleth.js  regiões coloridas pela razão à média da área
-  visualization/ui.js        painel em Shadow DOM
-  visualization/layer.js     controlador (estado, filtros, viewport, indicadores)
+  visualization/layer.js     controlador fixo, só no mapa: índice por célula, todas as categorias, últimos 90 dias, sempre ligado (sem painel, legenda nem clique; a consulta de célula continua em `quadras.consultar`, coberta por teste)
   tests/                     node --test crime-intelligence/tests/
 ```
 
@@ -62,7 +59,7 @@ Total, por categoria, por período (30 dias = último mês; 90 dias; 6 meses; 12
 
 1. **Sem dados pessoais na saída**: o pipeline **lê** `NUM_BO`, `ANO_BO` e `NOME_DELEGACIA` em memória, só para a chave de deduplicação (conjunto por aba, descartado ao fim da aba, nunca gravado); `LATITUDE`/`LONGITUDE` são lidas e convertidas em índice de célula/distrito; logradouro e número não são lidos. A saída contém só contagens (município, distrito, célula, categoria, mês). `dados.test.mjs` verifica que nenhuma chave de dado pessoal chega aos arquivos gerados nem ao `part-*.json` local.
 2. **Data de ocorrência, não de registro**, para as séries. Ocorrências antes de 2026 (registradas em 2026) ficam fora e são contadas no relatório de qualidade.
-3. **Heatmap próprio** em canvas: os portais não carregam a biblioteca `visualization` do Google (descontinuada).
+3. **Overlay próprio** em canvas (células): os portais não carregam a biblioteca `visualization` do Google (descontinuada). O heatmap e as regiões foram removidos na 1.7.0, a pedido (`heatmap.js` e `choropleth.js` estão no git em `6baa4e9`).
 4. **Distritos pela coordenada** (ponto-em-polígono), nunca pelo nome do bairro nem pela delegacia. Áreas policiais não são mostradas como bairros.
 5. **Sem taxa quando falta denominador**: distritos não têm população oficial compatível incorporada; taxa só em municípios.
 6. **Dados como script estático** (`base.js`, 3,4 MB; ~0,66 MB comprimido) em vez de `fetch` por ponte entre mundos do navegador: menos partes móveis e sem dependência de permissões de recurso da extensão. Custo medido em Node: ~36 ms de leitura a frio, ~15 MB de heap; o script é lido em toda página dos portais. Ver `docs/ENGINEERING_AUDIT.md`.

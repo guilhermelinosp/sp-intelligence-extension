@@ -3,9 +3,9 @@
 Extensão Firefox MV3 (nome do produto: "Trilhos SP"; repo: sp-intelligence-extension). Enriquece mapas Google dos portais VivaReal, ZAP, QuintoAndar, Imovelweb e Loft com (1) linhas e estações de metrô/trem e (2) camada "Crime Intelligence" (índice de registros por célula de ≈ 110 m, dados públicos SSP-SP 2026, Grande SP).
 
 ## Fatos verificáveis (confira no código antes de confiar)
-- Um único `content_scripts` em `manifest.json`, `world: "MAIN"`, `run_at: document_idle`. A ordem de `js` importa: `stations.js, lines.js, content.js, crime-intelligence/domain/metrics.js, .../data/base.js, .../data-loader.js, .../visualization/{heatmap,choropleth,quadras,ui,layer}.js`.
+- Dois `content_scripts` em `manifest.json`, ambos `world: "MAIN"`: (1) `run_at: document_start`: `imoveis/{proximidade,fontes,coletor}.js` (o coletor precisa ver as primeiras respostas do portal); (2) `run_at: document_idle`, ordem importa: `stations.js, lines.js, content.js, crime-intelligence/domain/metrics.js, .../data/base.js, .../data-loader.js, .../visualization/{quadras,layer}.js, imoveis/camada.js`.
 - Sem `permissions`. Sem dependências de runtime. Sem build: os arquivos são carregados como estão.
-- Contrato entre módulos: `content.js` expõe `window.__TRILHOS__ = { getMap(), aoMudarMapa(cb) }`; os módulos de crime vivem em `globalThis.TrilhosCrime` (`metrics`, `carregar`, `criarHeatmap`, `criarQuadras`, `criarCoropletico`, `criarPainel`, `camada`).
+- Contrato entre módulos: `content.js` expõe `window.__TRILHOS__ = { getMap(), aoMudarMapa(cb) }`; os módulos de crime vivem em `globalThis.TrilhosCrime` (`metrics`, `carregar`, `criarQuadras`, `camada`). Produto principal em `globalThis.TrilhosImoveis` (`distanciaM`, `agruparEstacoes`, `maisProximas`, `FAIXAS`, extratores de `fontes.js`, `camada`) e `window.__TRILHOS_IMOVEIS__` (`portal`, `lista()`, `escopo`, `semLocalizacaoIndividual`, `aoMudar`).
 - Dados da camada: `crime-intelligence/data/base.js` define `window.__CRIME_BASE__ = {meta, municipios, distritos, grade, qualidade}` (gerado; 3,4 MB, medido em 2026-12-08). Os `*.json` ao lado são a mesma saída, usada pelos testes.
 - Estado persistido em `localStorage`: `trilhos-sp-visivel` (transporte) e `trilhos-crime-config-v4` (camada; a chave ganha sufixo novo quando o padrão muda).
 
@@ -15,9 +15,13 @@ Extensão Firefox MV3 (nome do produto: "Trilhos SP"; repo: sp-intelligence-exte
 | `content.js` | descobre o mapa (hook em `Map.prototype` + varredura React), estado POR INSTÂNCIA (geração, descarte completo), desenha linhas/estações, expõe `__TRILHOS__` (`getMap`, `aoMudarMapa`, `fonte`) |
 | `stations.js`, `lines.js` | dados gerados (OSM e GeoSampa); geradores em `tools/build*.mjs` |
 | `crime-intelligence/domain/metrics.js` | funções puras (janelas, variação, taxa, grade, `INDICE`, `classeIndice`, `agruparGrade`, `celulaCoberta`); UMD, roda em Node |
-| `crime-intelligence/visualization/layer.js` | controlador: gerações, `desmontar`, retry, indicadores; exporta `T.camada.{iniciar,destruir}` |
+| `crime-intelligence/visualization/layer.js` | controlador FIXO, SÓ no mapa (índice por célula, todas as categorias, 90 dias, sempre ligado; sem painel, legenda nem clique): gerações, `desmontar`, retry; exporta `T.camada.{iniciar,destruir}` |
 | `.../quadras.js` | overlay canvas: células da grade (0,001° ≈ 110 m, NÃO quarteirões) coloridas pela razão à média; `consultar` distingue com registro / sem registro / fora da cobertura |
-| `.../heatmap.js`, `choropleth.js`, `ui.js` | heatmap (grade agregada 0,005°), regiões coloridas, painel em Shadow DOM |
+| (removidos na 1.7.0, a pedido) | `ui.js` (painel de crime), `heatmap.js`, `choropleth.js`: estão no git em `6baa4e9`. NÃO recriar painel de crime sem o usuário pedir |
+| `imoveis/proximidade.js` | núcleo puro imóvel→estação: haversine, `agruparEstacoes` (une conexões por nome+400 m, linhas e tipo), `maisProximas`, `FAIXAS` |
+| `imoveis/fontes.js` | leitores puros do que cada portal já entrega (VivaReal/ZAP RSC, QuintoAndar `search/coordinates`, Loft `__NEXT_DATA__`/`listing/v4/search`) |
+| `imoveis/coletor.js` | `document_start`: lê HTML embutido e respostas fetch/XHR do portal; não faz requisições nem envia nada |
+| `imoveis/camada.js` | SÓ pontos no mapa: ponto por anúncio (cor = faixa da estação mais próxima, tooltip), sem clique, sem ligações, sem rótulos (decisão do usuário); estação, linhas e distância só no tooltip |
 | `tools/crime/*.mjs` | pipeline Node sem dependências (`xlsx`, `datas`, `classify`, `build-part`, `cobertura`, `merge`) |
 | `crime-intelligence/tests/` | testes `node:test`; `ambiente.js` simula DOM e Google Maps |
 | `docs/` | `CHANGELOG.md` (etapas), `DECISIONS.md` (decisões), `ENGINEERING_AUDIT.md` (achados e pendências) |
@@ -36,9 +40,12 @@ A planilha `tools/crime/data/SPDados_2026.xlsx` (e ibge.json, distritos.json, pa
 3. Terminologia: na interface e nos textos, "célula" (grade regular de ≈ 110 m); nunca "quarteirão" (não há geometria cadastral de quadras). `quadras.js` e o id de modo `quadras` são nomes históricos internos.
 3b. Índice = registros ÷ média; **zero registros ≠ sem dado** (`classeIndice` devolve classe 0 para zero com média válida e -1 sem dado).
 4a. Ao consultar uma célula há três situações distintas: com registro; dentro da cobertura (máscara dos municípios) mas sem registro com coordenada; fora da cobertura (sem informação, não é zero). Nunca responder "0 registros" para área fora da cobertura.
-4. Crimes sexuais não têm coordenada pública: só aparecem em Regiões por município.
+4. Crimes sexuais não têm coordenada pública: não aparecem no mapa de células (a visão por município foi removida na 1.7.0).
 5. Não desenhar contorno/nome de bairro ou município (decisão do usuário: o Google Maps já mostra).
-6. Preenchimento das cores é translúcido de propósito (constante `OPACIDADE` em `quadras.js`; `fillOpacity` em `choropleth.js`) para as ruas ficarem visíveis.
+6. Preenchimento das cores é translúcido de propósito (constante `OPACIDADE` em `quadras.js`) para as ruas ficarem visíveis.
+0. REGRA DO USUÁRIO (2026-12-08): a extensão NÃO mostra painéis, listas nem HTML na tela; sua única função é adicionar camadas ao mapa. Não recriar painel (de imóveis ou de crime). A extensão não cria NENHUM elemento de DOM: o botão "Linhas e estações" também foi removido (linhas e estações sempre ligadas, decisão do usuário 2026-12-08).
+8. PRODUTO PRINCIPAL = imóvel → estação → linha → distância → comparação. Distância sempre em linha reta; nunca tempo de caminhada; nunca o centro do mapa como imóvel; `aprox === true` (portal marca aproximado) fica fora das faixas; `aprox === null` = precisão não informada (QuintoAndar, Loft) e a nota aparece. Imovelweb: sem localização individual comprovada (`semLocalizacaoIndividual`).
+9. QuintoAndar entrega os anúncios da ÁREA do mapa (até 10.000), não os da lista: a camada filtra pelos limites do mapa (`escopo === 'area'`).
 7. Trabalho assíncrono de um mapa antigo nunca altera o estado do novo: use a geração (`gen`) e `a !== ativo` como em `layer.js`.
 8. Datas do Excel passam por `tools/crime/datas.mjs`; todo descarte é contado em `qualidade.json`, nunca silencioso.
 9. Não inventar métricas nem números em documentação: confira em `meta.json`/`qualidade.json`.

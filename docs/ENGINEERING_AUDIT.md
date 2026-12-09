@@ -27,6 +27,9 @@ Máscara calculada em `tools/crime/cobertura.mjs` (varredura por linha em 3 cort
 ## Contexto MAIN (Fase 5)
 Decisão: manter. Motivos (análise, **não prototipado**): o `OverlayView` do heatmap/células é uma subclasse de classe da página, o que exige código no mundo da página; um content script isolado só alcançaria o mapa por `wrappedJSObject`/`exportFunction`, e os dados chegariam por mensagens, ou seja, a ponte que falhava em silêncio na 1.5.0. Exposição atual: `window.__TRILHOS__`, `window.__CRIME_BASE__`, `window.TrilhosCrime` (inclui `camada.destruir`): a página hospedeira (ou outro script dela) pode ler, alterar os dados ou desligar a camada. Impacto: integridade e disponibilidade da própria extensão; os dados são públicos e não há permissões nem credenciais. Mitigação possível e não aplicada: congelar objetos (a página ainda poderia substituir as propriedades de `window`). Código próprio sem `innerHTML`, `eval`, `new Function`, `postMessage`, `document.write` (grep) e sem `permissions` no manifest.
 
+## Adendo 1.7.0 — coletor de anúncios
+`imoveis/coletor.js` envolve `window.fetch` e `XMLHttpRequest.prototype.open` (em `document_start`, MAIN) para ler cópias das respostas do próprio portal; repassa a chamada original sem alterar o resultado, só lê URLs de uma lista (`search/coordinates`, `listing/v*/search`, `_rsc=`, `glue-api`) e guarda tudo só em memória da aba. Risco: a página pode detectar ou substituir `fetch`; a leitura falha em silêncio (o painel mostra "Aguardando…"). Nenhuma requisição própria, nenhuma permissão nova. A superfície exposta na página cresce: `window.__TRILHOS_IMOVEIS__` e `window.TrilhosImoveis`.
+
 ## Medições (Fase 6) — Node 26, `crime-intelligence/data/base.js`
 | Item | Valor |
 |---|---|

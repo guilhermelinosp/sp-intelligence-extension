@@ -1,5 +1,15 @@
 # CHANGELOG — etapas do projeto (formato para agentes: versão, mudança, motivo, evidência)
 
+## 1.7.0 — (working tree; não commitado) — imóveis próximos de estações
+- Ligações às 3 estações (ao clicar no ponto) também removidas a pedido: a camada de imóveis é só ponto colorido + tooltip, sem clique.
+- Rótulos de metragem entre anúncio e estações removidos a pedido (poluíam o mapa): ao clicar no ponto só as ligações são desenhadas; a distância fica no tooltip.
+- Botão "Linhas e estações: ligado/desligado" removido a pedido: linhas e estações sempre ligadas; a extensão não cria mais nenhum elemento de DOM.
+- Novo produto principal, SÓ camadas no mapa (sem painel, por pedido): ponto por anúncio colorido pela faixa 500/800/1.200 m da estação mais próxima, tooltip com estação/linhas/distância em linha reta e, ao clicar, ligações com rótulo de distância às 3 estações. Arquivos: `imoveis/{proximidade,fontes,coletor,camada}.js`. O painel (lista, filtros, comparação, detalhe de estação) chegou a existir nesta versão e foi removido; `__TRILHOS__.aoClicarEstacao` também.
+- Fontes de localização por portal investigadas e documentadas (`docs/PRODUCT_DISCOVERY.md`): VivaReal/ZAP (RSC embutido), QuintoAndar (`search/coordinates`), Loft (`__NEXT_DATA__`/API); Imovelweb sem localização individual comprovada.
+- Crime Intelligence simplificado a pedido: sem controles, todas as categorias, 90 dias, sempre ligado; depois, sem painel nenhum (legenda, clique e fonte saíram da tela); heatmap, regiões e `ui.js` removidos. A marca de desempenho `trilhos:painel` virou `trilhos:crime-camada`.
+- `content.js`: `__TRILHOS__.aoClicarEstacao`. Manifest: 2º `content_scripts` em `document_start`.
+- Testes: 97 → 112 (proximidade, fontes, fluxo do painel/coletor). Validação manual real só em Loft e QuintoAndar; VivaReal/ZAP/Imovelweb bloqueados por Cloudflare na sessão (ver `docs/PRODUCT_VALIDATION.md`).
+
 ## 1.6.6 — (working tree; não commitado)
 - Marcas `performance.mark` (`trilhos:crime-inicio`, `crime-dados`, `painel`, `primeiro-desenho`) para medir no navegador.
 - `content.js`: ciclos de descoberta antecipados (0/300/700/1100 ms) além do intervalo de 1,5 s: o painel esperava o primeiro ciclo.
