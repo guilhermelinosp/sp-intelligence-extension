@@ -1,31 +1,52 @@
+// Transporte (linhas e estações) e descoberta do mapa Google dos portais.
+// Estado por INSTÂNCIA de mapa: cada mapa novo cria uma instância nova (geração); a anterior é descartada por inteiro
+// (marcadores, linhas, círculo, listener). Trabalho assíncrono de uma instância morta nunca toca a nova.
 (() => {
   const ESTACOES = window.__ESTACOES_SP__ || [];
   const LINHAS = window.__LINHAS_SP__ || [];
   const RAIO_M = 800; // ~10 min a pé
   const KEY = 'trilhos-sp-visivel';
+  const AREA_MIN = 40000;
   let visivel = localStorage.getItem(KEY) !== '0';
-  let map = null, markers = [], tracos = [], circle = null, ativo = null, advLib = null, montando = false, ouvinteZoom = null;
-  const capturados = new Set();
+  let atual = null, gen = 0, uso = 0, advLibP = null;
+  const capturados = new Map(); // instância do Google Maps -> ordem do último uso (a mais recente vence empates)
   // Ponte para outros módulos (ex.: Crime Intelligence) reutilizarem o mapa já localizado, sem recriar a descoberta.
   const ouvintes = [];
-  window.__TRILHOS__ = { getMap: () => map, aoMudarMapa(cb) { ouvintes.push(cb); if (map) cb(map); } };
+  const avisar = (m) => { for (const cb of ouvintes) { try { cb(m); } catch (e) { console.warn('[trilhos-sp]', e); } } };
+  window.__TRILHOS__ = {
+    getMap: () => (atual ? atual.map : null),
+    aoMudarMapa(cb) { ouvintes.push(cb); if (atual) { try { cb(atual.map); } catch (e) { console.warn('[trilhos-sp]', e); } } },
+    fonte: () => (atual ? atual.fonte : null), // 'hook' | 'react': por onde o mapa foi achado (diagnóstico)
+  };
 
-  // Fallback: captura instâncias do Google Maps quando o site chama métodos comuns.
+  // Captura instâncias do Google Maps quando o site chama métodos comuns. Só registra e repassa a chamada.
   function ganchar() {
     if (ganchar.ok || !window.google || !google.maps || !google.maps.Map) return;
     ganchar.ok = true;
     for (const nome of ['getBounds', 'getZoom', 'getCenter', 'setOptions', 'panTo', 'fitBounds']) {
       const orig = google.maps.Map.prototype[nome];
       if (typeof orig !== 'function') continue;
-      google.maps.Map.prototype[nome] = function (...a) { capturados.add(this); return orig.apply(this, a); };
+      google.maps.Map.prototype[nome] = function (...a) { capturados.set(this, ++uso); return orig.apply(this, a); };
     }
   }
 
   function areaDiv(m) {
     try { const r = m.getDiv().getBoundingClientRect(); return r.width * r.height; } catch (e) { return 0; }
   }
+  const conectado = (m) => { try { return !!(m && m.getDiv && m.getDiv().isConnected); } catch (e) { return false; } };
 
-  // Procura a instância na árvore React (props, state, stateNode, ref) a partir do elemento .gm-style.
+  // Melhor instância capturada: a de maior área; em empate (mesmo elemento DOM reaproveitado), a usada mais recentemente.
+  function melhorCapturado() {
+    let melhor = null, area = 0, ordem = -1;
+    for (const [m, o] of capturados) {
+      if (!conectado(m)) { capturados.delete(m); continue; }
+      const a = areaDiv(m);
+      if (a > area || (a === area && o > ordem)) { melhor = m; area = a; ordem = o; }
+    }
+    return melhor && area > AREA_MIN ? melhor : null;
+  }
+
+  // Fallback: procura a instância na árvore React (props, state, stateNode, ref) a partir do elemento .gm-style.
   function varrerReact(gm) {
     let found = null;
     const seen = new Set();
@@ -47,22 +68,15 @@
     }
     return found;
   }
-
-  function acharMapa() {
-    if (!window.google || !google.maps || !google.maps.Map) return null;
-    ganchar();
-    let melhor = null, area = 0;
-    for (const m of capturados) { if (!m.getDiv || !m.getDiv().isConnected) { capturados.delete(m); continue; } const a = areaDiv(m); if (a > area) { melhor = m; area = a; } }
-    if (melhor && area > 40000) return melhor;
-    const gms = [...document.querySelectorAll('.gm-style')].map((g) => ({ g, a: g.getBoundingClientRect().width * g.getBoundingClientRect().height })).filter((x) => x.a > 40000).sort((x, y) => y.a - x.a);
-    for (const { g } of gms) { const m = varrerReact(g); if (m) return m; }
+  function acharPorReact() {
+    const gms = [...document.querySelectorAll('.gm-style')].map((g) => { const r = g.getBoundingClientRect(); return { g, a: r.width * r.height }; }).filter((x) => x.a > AREA_MIN).sort((x, y) => y.a - x.a);
+    for (const { g } of gms) { try { const m = varrerReact(g); if (m) return m; } catch (e) { console.warn('[trilhos-sp] react', e); } }
     return null;
   }
 
-  function rotuloVisivel() { return map && map.getZoom() >= 14; }
   const titulo = (e) => `${e.n} (${e.m === 'M' ? 'Metrô' : 'CPTM'} ${e.l})`;
 
-  function marcadorAvancado(e) {
+  function marcadorAvancado(e, inst) {
     const el = document.createElement('div');
     el.style.cssText = 'display:flex;flex-direction:column;align-items:center;cursor:pointer;pointer-events:auto;';
     const dot = document.createElement('div');
@@ -72,70 +86,83 @@
     label.textContent = e.n;
     label.style.cssText = 'font:600 11px system-ui;color:#111;white-space:nowrap;margin-top:1px;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;';
     el.append(dot, label);
-    const mk = new advLib.AdvancedMarkerElement({ position: { lat: e.la, lng: e.lo }, content: el, zIndex: 50, title: titulo(e) });
+    const mk = new inst.adv.AdvancedMarkerElement({ position: { lat: e.la, lng: e.lo }, content: el, zIndex: 50, title: titulo(e) });
     return {
-      show: (on) => { mk.map = on ? map : null; },
+      show: (on) => { mk.map = on ? inst.map : null; },
       rotulo: (on) => { label.style.display = on ? '' : 'none'; },
       click: (fn) => mk.addListener('click', fn),
     };
   }
 
-  function marcadorLegado(e) {
+  function marcadorLegado(e, inst) {
     const mk = new google.maps.Marker({
       position: { lat: e.la, lng: e.lo }, title: titulo(e), zIndex: 50, optimized: false,
       icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: e.c, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2.5, labelOrigin: new google.maps.Point(0, 2.6) },
     });
     const lbl = { text: e.n, color: '#111', fontSize: '11px', fontWeight: '600' };
     return {
-      show: (on) => mk.setMap(on ? map : null),
+      show: (on) => mk.setMap(on ? inst.map : null),
       rotulo: (on) => mk.setLabel(on ? lbl : null),
       click: (fn) => mk.addListener('click', fn),
     };
   }
 
-  function limpar() {
-    if (ouvinteZoom) { try { google.maps.event.removeListener(ouvinteZoom); } catch (e) {} ouvinteZoom = null; }
-    for (const m of markers) m.show(false);
-    markers = [];
-    for (const t of tracos) t.setMap(null);
-    tracos = [];
-    if (circle) { circle.setMap(null); circle = null; }
-    ativo = null;
+  // Remove TUDO que pertence à instância e a marca como morta (montagens pendentes dela se encerram sozinhas).
+  function descartar(inst) {
+    inst.morto = true;
+    if (inst.ouvinteZoom) { try { google.maps.event.removeListener(inst.ouvinteZoom); } catch (e) {} inst.ouvinteZoom = null; }
+    for (const m of inst.markers) { try { m.show(false); } catch (e) {} }
+    inst.markers = [];
+    for (const t of inst.tracos) { try { t.setMap(null); } catch (e) {} }
+    inst.tracos = [];
+    if (inst.circle) { try { inst.circle.setMap(null); } catch (e) {} inst.circle = null; }
+    inst.ativo = null;
   }
 
-  async function montar() {
-    if (montando) return;
-    montando = true;
-    try {
-      const avancado = !!map.get('mapId');
-      if (avancado && !advLib) advLib = await google.maps.importLibrary('marker');
-      limpar();
-      for (const ln of LINHAS) {
-        for (const path of ln.p) {
-          const opt = { path: path.map(([la, lo]) => ({ lat: la, lng: lo })), clickable: false, map: visivel ? map : null };
-          tracos.push(new google.maps.Polyline({ ...opt, strokeColor: '#ffffff', strokeOpacity: 0.9, strokeWeight: 8, zIndex: 10 }));
-          tracos.push(new google.maps.Polyline({ ...opt, strokeColor: ln.c, strokeOpacity: 1, strokeWeight: 4.5, zIndex: 11 }));
-        }
+  async function montar(inst) {
+    let avancado = !!inst.map.get('mapId');
+    if (avancado) {
+      // Falha ao importar a biblioteca: cai para marcadores legados em vez de ficar sem estações.
+      try { advLibP = advLibP || google.maps.importLibrary('marker'); inst.adv = await advLibP; }
+      catch (e) { advLibP = null; avancado = false; console.warn('[trilhos-sp] importLibrary(marker) falhou; usando marcadores legados', e); }
+    }
+    if (inst.morto) return;
+    for (const ln of LINHAS) {
+      for (const path of ln.p) {
+        const opt = { path: path.map(([la, lo]) => ({ lat: la, lng: lo })), clickable: false, map: visivel ? inst.map : null };
+        inst.tracos.push(new google.maps.Polyline({ ...opt, strokeColor: '#ffffff', strokeOpacity: 0.9, strokeWeight: 8, zIndex: 10 }));
+        inst.tracos.push(new google.maps.Polyline({ ...opt, strokeColor: ln.c, strokeOpacity: 1, strokeWeight: 4.5, zIndex: 11 }));
       }
-      for (const e of ESTACOES) {
-        const mk = avancado ? marcadorAvancado(e) : marcadorLegado(e);
-        mk.click(() => {
-          if (circle) circle.setMap(null);
-          if (ativo === e) { circle = null; ativo = null; return; }
-          ativo = e;
-          circle = new google.maps.Circle({ map, center: { lat: e.la, lng: e.lo }, radius: RAIO_M, strokeColor: e.c, strokeWeight: 2, fillColor: e.c, fillOpacity: 0.12, clickable: false });
-        });
-        mk.show(visivel);
-        markers.push(mk);
-      }
-      ouvinteZoom = map.addListener('zoom_changed', atualizarRotulos);
-      atualizarRotulos();
-    } finally { montando = false; }
+    }
+    for (const e of ESTACOES) {
+      const mk = avancado ? marcadorAvancado(e, inst) : marcadorLegado(e, inst);
+      mk.click(() => {
+        if (inst.morto) return;
+        if (inst.circle) inst.circle.setMap(null);
+        if (inst.ativo === e) { inst.circle = null; inst.ativo = null; return; }
+        inst.ativo = e;
+        inst.circle = new google.maps.Circle({ map: inst.map, center: { lat: e.la, lng: e.lo }, radius: RAIO_M, strokeColor: e.c, strokeWeight: 2, fillColor: e.c, fillOpacity: 0.12, clickable: false });
+      });
+      mk.show(visivel);
+      inst.markers.push(mk);
+    }
+    inst.ouvinteZoom = inst.map.addListener('zoom_changed', () => rotulos(inst));
+    rotulos(inst);
   }
 
-  function atualizarRotulos() {
-    const on = rotuloVisivel();
-    for (const m of markers) m.rotulo(on);
+  function rotulos(inst) {
+    if (inst.morto) return;
+    const on = inst.map.getZoom() >= 14;
+    for (const m of inst.markers) m.rotulo(on);
+  }
+
+  // Troca a instância atual: descarta a anterior, cria a nova (nova geração), monta e avisa os outros módulos.
+  function trocar(map, fonte) {
+    if (atual) descartar(atual);
+    const inst = { map, fonte, gen: ++gen, morto: false, markers: [], tracos: [], circle: null, ativo: null, ouvinteZoom: null, adv: null };
+    atual = inst;
+    montar(inst).catch((e) => console.warn('[trilhos-sp] montar', e));
+    avisar(map);
   }
 
   function botao() {
@@ -148,23 +175,32 @@
     b.onclick = () => {
       visivel = !visivel;
       localStorage.setItem(KEY, visivel ? '1' : '0');
-      for (const m of markers) m.show(visivel);
-      for (const t of tracos) t.setMap(visivel ? map : null);
-      if (!visivel && circle) { circle.setMap(null); circle = null; ativo = null; }
+      if (atual) {
+        for (const m of atual.markers) m.show(visivel);
+        for (const t of atual.tracos) t.setMap(visivel ? atual.map : null);
+        if (!visivel && atual.circle) { atual.circle.setMap(null); atual.circle = null; atual.ativo = null; }
+      }
       txt();
     };
     document.body.appendChild(b);
   }
 
-  setInterval(() => {
+  // Um passo da descoberta. Barato: só consulta as instâncias já capturadas; a varredura React (cara) só roda sem mapa vivo.
+  function ciclo() {
     try {
-      const mapaVivo = map && map.getDiv && map.getDiv().isConnected;
-      if (mapaVivo && document.getElementById('trilhos-sp-btn')) return;
       botao();
-      if (mapaVivo) return;
-      if (map) { limpar(); map = null; }
-      const m = acharMapa();
-      if (m) { map = m; montar().catch((e) => console.warn('[trilhos-sp] montar', e)); ouvintes.forEach((cb) => { try { cb(map); } catch (e) { console.warn('[trilhos-sp]', e); } }); }
+      if (!window.google || !google.maps || !google.maps.Map) return;
+      ganchar();
+      const cand = melhorCapturado();
+      if (cand && (!atual || cand !== atual.map)) { trocar(cand, 'hook'); return; }
+      if (atual && conectado(atual.map)) return;
+      if (atual) { descartar(atual); atual = null; }
+      const m = acharPorReact();
+      if (m) trocar(m, 'react');
     } catch (e) { console.warn('[trilhos-sp]', e); }
-  }, 1500);
+  }
+
+  setInterval(ciclo, 1500);
+  // Primeiros ciclos antecipados: sem eles o painel só aparecia ~1,5 s após o mapa estar pronto (medido no Firefox).
+  for (const ms of [0, 300, 700, 1100]) setTimeout(ciclo, ms);
 })();

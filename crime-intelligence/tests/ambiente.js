@@ -33,8 +33,14 @@ function ambiente(opcoes = {}) {
     getMap() { return this._m || null; } getPanes() { return { overlayLayer: new No('div') }; }
     getProjection() { return { fromLatLngToDivPixel: (l) => ({ x: l.lng() * 1000, y: -l.lat() * 1000 }) }; }
   }
-  const forma = (lista) => class { constructor(o) { this.o = o; this.map = o.map || null; lista.push(this); } setMap(m) { this.map = m; } setOptions(o) { Object.assign(this.o, o); } addListener() { return {}; } };
-  g.google = { maps: { OverlayView, LatLng: class { constructor(a, b) { this.a = a; this.b = b; } lat() { return this.a; } lng() { return this.b; } }, SymbolPath: { CIRCLE: 0 }, Polygon: forma(rec.poligonos), Marker: forma(rec.marcadores),
+  const forma = (lista) => class { constructor(o) { this.o = o; this.map = o.map || null; lista.push(this); } setMap(m) { this.map = m; } setOptions(o) { Object.assign(this.o, o); } setLabel(l) { this.rotulo = l; } addListener() { return {}; } };
+  // --- Google Maps simulado: Map (com os métodos que a extensão intercepta), Polyline, Circle, Point, importLibrary
+  rec.linhas = []; rec.circulos = []; rec.avancados = []; rec.mapasGoogle = [];
+  rec.importLibrary = () => Promise.resolve({ AdvancedMarkerElement: class { constructor(o) { this.o = o; this.map = null; rec.avancados.push(this); } addListener() { return {}; } } });
+  class MapaGoogle { constructor(div, o) { this.div = div; this.o = o || {}; this.ouv = []; rec.mapasGoogle.push(this); } getDiv() { return this.div; } get(k) { return this.o[k]; } getZoom() { return 15; } getBounds() { return { getSouthWest: () => ({ lat: () => -23.7, lng: () => -46.8 }), getNorthEast: () => ({ lat: () => -23.4, lng: () => -46.4 }) }; } getCenter() {} setOptions() {} panTo() {} fitBounds() {} addListener(ev, fn) { const h = { ev, fn, removido: false, mapa: this }; rec.listeners.push(h); return h; } }
+  g.Node = No; g.Window = class Window {};
+  rec.gms = []; g.document.querySelectorAll = (sel) => (sel === '.gm-style' ? rec.gms : []);
+  g.google = { maps: { Map: MapaGoogle, Polyline: forma(rec.linhas), Circle: forma(rec.circulos), Point: class { constructor(x, y) { this.x = x; this.y = y; } }, importLibrary: (n) => rec.importLibrary(n), OverlayView, LatLng: class { constructor(a, b) { this.a = a; this.b = b; } lat() { return this.a; } lng() { return this.b; } }, SymbolPath: { CIRCLE: 0 }, Polygon: forma(rec.poligonos), Marker: forma(rec.marcadores),
     event: { removeListener: (h) => { if (h) h.removido = true; } } } };
   const limites = { getSouthWest: () => ({ lat: () => -23.7, lng: () => -46.8 }), getNorthEast: () => ({ lat: () => -23.4, lng: () => -46.4 }) };
   const criarMapa = (nome = 'mapa') => { const m = { nome, getZoom: () => 13, getBounds: () => limites, getDiv: () => ({ isConnected: true }), get: () => 'mapid', addListener(ev, fn) { const h = { ev, fn, removido: false, mapa: m }; rec.listeners.push(h); return h; } }; rec.mapas.push(m); return m; };
@@ -45,6 +51,7 @@ function ambiente(opcoes = {}) {
   rec.qtdPaineis = () => corpo.filhos.filter((n) => n.shadow).length;
   rec.painel = () => corpo.filhos.find((n) => n.shadow);
   rec.botao = (rotulo) => { const p = rec.painel(); return p && p.shadow.achar((n) => n.tag === 'button' && n.textContent === rotulo)[0]; };
+  rec.carregarTransporte = (estacoes, linhas) => { g.__ESTACOES_SP__ = estacoes; g.__LINHAS_SP__ = linhas; const p = path.join(__dirname, '..', '..', 'content.js'); delete require.cache[require.resolve(p)]; const n = rec.intervalos.length; require(p); return rec.intervalos[n]; };
   const carregar = () => { for (const f of ORDEM) { const p = path.join(__dirname, '..', f); if (f.endsWith('base.js')) (0, eval)(fs.readFileSync(p, 'utf8')); else { delete require.cache[require.resolve(p)]; require(p); } } };
   carregar();
   rec.restaurar = () => Object.assign(g, antes);
