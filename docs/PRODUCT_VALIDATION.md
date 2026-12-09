@@ -1,5 +1,8 @@
 # Trilhos SP — Validação do produto (1.7.0, 2026-12-08)
 
+
+> **Atualização (1.7.1, 2026-12-09):** a camada de imóveis (pontos azuis e cinzas, coletor e cálculo de proximidade) foi **removida a pedido do usuário**: os próprios sites já marcam os imóveis no mapa. Este documento descreve uma direção de produto (imóvel → estação → distância) que **não está mais implementada**; o código está no git em `219f3c5` (`imoveis/`).
+
 > **Atualização de 2026-12-08 (1.7.0):** por pedido do usuário, a extensão **não mostra painéis, listas nem HTML**; sua única função é adicionar camadas ao mapa. As partes deste documento que descrevem painel, lista, chips de filtro, comparação de dois anúncios e detalhe de estação **foram abandonadas**; o que existe é: ponto por anúncio colorido pela faixa, tooltip, e ligações com rótulo de distância às 3 estações ao clicar no ponto. Filtro por faixa e comparação não existem.
 
 Três níveis, sempre separados: **A** = teste automatizado (Node, Google Maps e DOM simulados); **M** = validação manual em Firefox headless pelo agente, em portal real; **U** = pesquisa com usuários reais. **Não houve nenhum U.** Quando uma linha diz "compreendido" ou "fácil", é julgamento do agente sobre a tela, não evidência de usuário.

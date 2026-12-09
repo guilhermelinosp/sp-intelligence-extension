@@ -1,5 +1,8 @@
 # Trilhos SP — Product Discovery (2026-12-08)
 
+
+> **Atualização (1.7.1, 2026-12-09):** a camada de imóveis (pontos azuis e cinzas, coletor e cálculo de proximidade) foi **removida a pedido do usuário**: os próprios sites já marcam os imóveis no mapa. Este documento descreve uma direção de produto (imóvel → estação → distância) que **não está mais implementada**; o código está no git em `219f3c5` (`imoveis/`).
+
 Base: commit `6baa4e9` (1.6.6). Tudo abaixo vem de leitura do repositório ou de inspeção em Firefox headless nos cinco portais em 2026-12-08, sem alterar código. O que não foi verificado está marcado como **não verificado**.
 
 ## 1. Visão do produto

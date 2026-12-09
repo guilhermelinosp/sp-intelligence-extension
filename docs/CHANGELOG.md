@@ -1,6 +1,16 @@
 # CHANGELOG — etapas do projeto (formato para agentes: versão, mudança, motivo, evidência)
 
-## 1.7.0 — (working tree; não commitado) — imóveis próximos de estações
+## 1.7.1 — 2026-12-09 — sem camada de imóveis
+- Crime: o centro estava todo vinho porque o 1% mais denso da Grande SP é o próprio centro (46% das células do recorte Sé/República). Escala trocada de percentis para LOG (mediana..máximo, 5 faixas), teto por célula do p99 para o p99,9 e vinho `#7f0000` (menos arroxeado). Recorte do centro: 15% vinho, 35% vermelho, 35% laranja. O peso de dano não era a causa: contagem simples, dano e raiz do dano dão o mesmo retrato na mesma escala.
+- Crime: registros ponderados por dano (pena mínima do CP / furto = 1; roubo 4, homicídio doloso 6, latrocínio 20, lesão 0,25...); `agregarGrade` aceita `pesos`; a consulta de célula continua em registros. `sensibilidade.mjs` compara ponderado x contagem e mostra que categorias formam o dano.
+- Manifest: voltou o host `https://loft.com.br/*` (sem www, o host real da Loft), que tinha sumido do arquivo e deixava a extensão sem carregar na Loft. Teste novo `manifest.test.js` (hosts, arquivos e ordem dos scripts).
+- Transporte: Linha 13-Jade ganhou as estações Guarulhos-Cecap e Aeroporto-Guarulhos (coordenadas da Wikipédia pt; Engenheiro Goulart, que o OSM já tinha, agora é 12 e 13). Overpass bloqueou este cliente e não foi contornado; a coordenada de Cecap cai sobre o traçado GeoSampa da Jade. Total: 195 estações. Teste novo `estacoes.test.js`.
+- Crime: `tools/crime/sensibilidade.mjs` e resultados no README do crime; descrição do README/manifest sem "inteligência imobiliária".
+- Crime: escala de 6 níveis tipo mapa de temperatura (sem cor, amarelo claro, amarelo, laranja, vermelho, vinho) com percentis 50/70/85/96/99 da Grande SP (vermelho 3%, vinho 1%), desenhada como degradê: imagem de 1 pixel por célula ampliada com suavização e blur, em vez de um retângulo por célula.
+- Removidos os pontos azuis/cinzas dos imóveis e todo o código associado (`imoveis/`, coletor de fetch/XHR, testes e fixtures), a pedido: os sites já marcam os imóveis. A extensão fica só com linhas/estações e a camada de crime. O manifest passa a ter um único content script (`document_idle`).
+
+## 1.7.0 — 2026-12-08 — imóveis próximos de estações (a camada de imóveis foi removida na 1.7.1; as notas de crime abaixo continuam valendo)
+- Crime: análise por região refeita. Registros limitados ao percentil 99 por célula, suavização gaussiana (raio 3 células ≈ 330 m) e classes por percentil da Grande SP (abaixo da mediana sem cor; 50–75, 75–90, 90–97, top 3%), paleta sequencial amarelo→vinho. Sem borda por célula e transparência (20%) aplicada ao canvas inteiro, o que eliminou o quadriculado das emendas. Substitui registros ÷ média, em que 55% das células (1 registro) saíam verdes e um ponto repetido (estação da Luz, 536 registros em 1 célula) virava o "pico".
 - Ligações às 3 estações (ao clicar no ponto) também removidas a pedido: a camada de imóveis é só ponto colorido + tooltip, sem clique.
 - Rótulos de metragem entre anúncio e estações removidos a pedido (poluíam o mapa): ao clicar no ponto só as ligações são desenhadas; a distância fica no tooltip.
 - Botão "Linhas e estações: ligado/desligado" removido a pedido: linhas e estações sempre ligadas; a extensão não cria mais nenhum elemento de DOM.

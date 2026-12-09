@@ -1,10 +1,9 @@
 # SP Intelligence Extension
 
-Extensão de navegador (Firefox, Manifest V3) para inteligência imobiliária em São Paulo. Enriquece o mapa dos portais **VivaReal, ZAP Imóveis, QuintoAndar, Imovelweb e Loft** (todos Google Maps) com:
+Extensão de navegador (Firefox, Manifest V3) que acrescenta camadas ao mapa dos portais imobiliários (só camadas: sem painéis, botões nem marcadores próprios dos imóveis, que ficam por conta de cada site). Funciona sobre o mapa dos portais **VivaReal, ZAP Imóveis, QuintoAndar, Imovelweb e Loft** (todos Google Maps) com:
 
-- **Imóveis e estações** (produto principal, **só camadas no mapa, sem painel**): um ponto por anúncio cuja localização o portal informa, colorido pela faixa de distância até a estação mais próxima (até 500 m, 500 a 800 m, 800 a 1.200 m, acima disso); o tooltip do ponto diz estação, linhas e distância **em linha reta**; sem clique, sem ligações e sem rótulos. Localização aproximada fica fora das faixas; nunca há tempo de caminhada; o centro do mapa nunca é tratado como imóvel. Imovelweb não informa localização por anúncio. Ver [`docs/PRODUCT_DISCOVERY.md`](docs/PRODUCT_DISCOVERY.md), [`docs/PRODUCT_EXPERIENCE.md`](docs/PRODUCT_EXPERIENCE.md) e [`docs/PRODUCT_VALIDATION.md`](docs/PRODUCT_VALIDATION.md).
-- **Transporte**: linhas de metrô, trem (CPTM) e monotrilho desenhadas, e 193 estações (clique na estação para o raio de 800 m). Traçado: GeoSampa (Prefeitura de SP); estações: OpenStreetMap.
-- **Crime Intelligence**: (secundário) índice por célula de ≈ 110 m (registros ÷ média, em cores translúcidas) com boletins de ocorrência da SSP-SP (2026), fixo e só no mapa: todas as categorias, últimos 90 dias, sempre ligado, sem painel, legenda nem clique. Fonte, metodologia e limitações estão em `crime-intelligence/README.md`. Não há demarcação de bairros: o Google Maps já mostra. Detalhes em [`crime-intelligence/README.md`](crime-intelligence/README.md).
+- **Transporte**: linhas de metrô, trem (CPTM) e monotrilho desenhadas, e 195 estações (inclui a Linha 13-Jade) (clique na estação para o raio de 800 m). Traçado: GeoSampa (Prefeitura de SP); estações: OpenStreetMap.
+- **Crime Intelligence**: (secundário) densidade suavizada de registros por célula de ≈ 110 m (classes por percentil da região, em cores translúcidas) com boletins de ocorrência da SSP-SP (2026), fixo e só no mapa: todas as categorias, últimos 90 dias, sempre ligado, sem painel, legenda nem clique. Fonte, metodologia e limitações estão em `crime-intelligence/README.md`. Não há demarcação de bairros: o Google Maps já mostra. Detalhes em [`crime-intelligence/README.md`](crime-intelligence/README.md).
 
 ## Instalar (Firefox)
 
