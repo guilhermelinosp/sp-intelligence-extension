@@ -33,5 +33,44 @@ test('metadados completos: fonte, URL, metodologia e limitações', () => {
   assert.ok(meta.limitacoes.some((l) => /sexuais/i.test(l)) && meta.limitacoes.some((l) => /SINESP/.test(l)));
 });
 test('relatório de qualidade bate com os totais lidos', () => {
-  const t = qual.totais; assert.ok(t.lidas > 0 && t.aceitas > 0); assert.equal(t.lidas, t.fora_rmsp + t.fora_escopo + t.duplicadas + t.sem_data_ocorrencia + t.fora_janela + t.aceitas);
+  const t = qual.totais; assert.ok(t.lidas > 0 && t.aceitas > 0); assert.equal(t.lidas, t.fora_rmsp + t.fora_escopo + t.duplicadas + t.sem_data_ocorrencia + t.data_invalida + t.fora_janela + t.aceitas, 'toda linha lida tem um destino contabilizado');
+});
+
+// ---- Consistência entre níveis (Fase 7): cada registro aceito deve ser contabilizado exatamente uma vez em cada nível
+const somaArr = (a) => a.reduce((x, y) => x + y, 0);
+const totalMun = () => mun.features.reduce((s2, f) => s2 + Object.values(f.c).reduce((s3, a) => s3 + somaArr(a), 0), 0);
+test('municípios: soma de todas as séries + posteriores ao fim == registros aceitos', () => {
+  assert.equal(totalMun() + qual.ocorrenciasPosterioresAoFim, qual.totais.aceitas);
+});
+test('cobertura por categoria: total aceito == total municipal da categoria', () => {
+  const tot = {}; for (const f of mun.features) for (const [c, a] of Object.entries(f.c)) tot[c] = (tot[c] || 0) + somaArr(a);
+  for (const [cat, c] of Object.entries(qual.coberturaPorCategoria)) assert.equal(c.total, tot[cat], cat);
+});
+test('coordenadas: aceitos espaciais = inválidas + válidas; válidas = fora da grade + na grade', () => {
+  const sem = new Set(meta.categorias.folhas.filter((f) => f.semCoordenada).map((f) => f.id)); let espaciais = 0, validas = 0, naGrade = 0;
+  for (const [cat, c] of Object.entries(qual.coberturaPorCategoria)) { if (!sem.has(cat)) espaciais += c.total; validas += c.comCoordValida; naGrade += c.naGrade; if (sem.has(cat)) assert.equal(c.comCoordValida, 0, cat); }
+  assert.equal(espaciais, qual.totais.coord_invalida + validas); assert.equal(validas, qual.totais.coord_fora_rmsp + naGrade);
+});
+test('grade: soma por categoria == registros "na grade" (nada some nem se duplica)', () => {
+  for (const [cat, g] of Object.entries(grade)) assert.equal(somaArr(g.n), qual.coberturaPorCategoria[cat].naGrade, cat);
+  for (const f of meta.categorias.folhas) if (!f.semCoordenada && !grade[f.id]) assert.equal(f.naGrade, 0, f.id);
+});
+test('distritos: nunca recebem mais que o município de São Paulo nem registros fora dos polígonos (descartados são contados)', () => {
+  const sp = mun.features.find((f) => f.cd === '3550308'); const totSp = {}; for (const [c, a] of Object.entries(sp.c)) totSp[c] = somaArr(a);
+  const totD = {}; for (const d of dis.features) for (const [c, a] of Object.entries(d.c)) totD[c] = (totD[c] || 0) + somaArr(a);
+  for (const [c, n] of Object.entries(totD)) assert.ok(n <= totSp[c], c);
+  const somaD = Object.values(totD).reduce((x, y) => x + y, 0);
+  assert.ok(qual.totais.sem_distrito >= 0 && qual.totais.sem_distrito / somaD < 0.01, 'registros de SP com coordenada fora de qualquer distrito: ' + qual.totais.sem_distrito);
+});
+test('"sem dado" não vira zero: categorias sem coordenada não têm série espacial e a grade não tem células vazias', () => {
+  for (const f of meta.categorias.folhas.filter((x) => x.semCoordenada)) { assert.ok(!(f.id in grade), f.id); assert.equal(f.naGrade, 0, f.id); }
+  for (const g of Object.values(grade)) assert.ok(g.n.every((n) => n > 0), 'a grade só guarda células com registro; zero = ausência de registro, não de cobertura');
+});
+test('o último mês dos dados existe na janela (é o que a interface marca como possivelmente incompleto)', () => {
+  assert.equal(meta.janela.meses[meta.janela.meses.length - 1], meta.janela.fim);
+});
+test('saída intermediária (se existir localmente) contém só contagens', () => {
+  const p = new URL('../../tools/crime/data/part-2026.json', import.meta.url); if (!fs.existsSync(p)) return;
+  const part = JSON.parse(fs.readFileSync(p, 'utf8')); assert.deepEqual(Object.keys(part).sort(), ['abas', 'ano', 'cob', 'dist', 'grade', 'maxEstat', 'muni', 'q']);
+  assert.ok(!/NUM_BO|logradouro|delegacia/i.test(JSON.stringify(part)), 'sem campos identificadores no part-*.json');
 });

@@ -9,7 +9,7 @@
   T.orientarAnel = orientar;
 
   T.criarCoropletico = function criarCoropletico(map) {
-    const CORES = T.metrics.INDICE.cores; // mesma escala do índice por quarteirão (razão à média)
+    const CORES = T.metrics.INDICE.cores; // mesma escala do índice por célula (razão à média)
     let poligonos = []; // {cd, nome, shape}
     let aoSelecionar = null, selecionado = null;
     function limpar() { for (const p of poligonos) p.shape.setMap(null); poligonos = []; selecionado = null; }

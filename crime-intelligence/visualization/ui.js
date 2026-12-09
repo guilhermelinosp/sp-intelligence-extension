@@ -51,7 +51,7 @@
     const corpo = el('div'); caixa.append(corpo);
 
     // Visualização
-    for (const [id, rot] of [['quadras', 'Quarteirões (índice)'], ['heatmap', 'Heatmap'], ['regioes', 'Regiões']]) btnModo[id] = el('button', { on: { click: () => { estado.modo = id; mudou(); } } }, rot);
+    for (const [id, rot] of [['quadras', 'Índice por célula (110 m)'], ['heatmap', 'Heatmap'], ['regioes', 'Regiões']]) btnModo[id] = el('button', { on: { click: () => { estado.modo = id; mudou(); } } }, rot);
     corpo.append(el('div', { class: 's' }, el('div', { class: 't' }, 'Visualização'), el('div', { class: 'r' }, btnModo.quadras, btnModo.heatmap, btnModo.regioes)));
     for (const [id, rot] of [['municipios', 'Municípios'], ['distritos', 'Distritos (São Paulo)']]) btnNivel[id] = el('button', { on: { click: () => { estado.nivel = id; mudou(); } } }, rot);
     secoes.nivel = el('div', { class: 's' }, el('div', { class: 't' }, 'Regiões por'), el('div', { class: 'r' }, btnNivel.municipios, btnNivel.distritos));
@@ -130,7 +130,7 @@
     function setCelula(texto) {
       const s = secoes.cel; s.replaceChildren();
       if (!texto) { s.className = 'min'; return; }
-      s.className = 's'; s.append(el('div', { class: 't' }, 'Quarteirão clicado'), el('div', null, texto));
+      s.className = 's'; s.append(el('div', { class: 't' }, 'Célula clicada'), el('div', null, texto));
     }
     sincronizar();
     return { host, setIndicadores, setLegenda, setCelula, sincronizar };

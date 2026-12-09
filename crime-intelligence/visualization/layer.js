@@ -1,4 +1,4 @@
-// Controlador da camada Crime Intelligence: junta dados, filtros, mapa (quarteirões, heatmap, regiões) e painel.
+// Controlador da camada Crime Intelligence: junta dados, filtros, mapa (células, heatmap, regiões) e painel.
 // Reutiliza o mapa já localizado pelo módulo de transporte (window.__TRILHOS__).
 //
 // Ciclo de vida: cada mapa recebido inicia uma "geração". Trabalho assíncrono de uma geração antiga é descartado
@@ -62,7 +62,7 @@
           const agg = M.agregarGrade(grade, espaciais, J.ini, J.fim);
           const media = M.mediaCelulas(agg.porCelula);
           a.quadras.mostrar({ grade: meta.grade, celulas: [...agg.porCelula].map(([cell, n]) => ({ cell, n })), media });
-          painel.setLegenda({ titulo: 'Índice por quarteirão (registros ÷ média)', itens: itensIndice(), rodape: media ? `Média: ${fmt1(media)} registros por quarteirão (célula de ≈ 110 m) que teve registro no período, em toda a Grande SP. Sem cor = nenhum registro com coordenada. Clique no mapa para ver um quarteirão.` : 'Sem registros com coordenada neste período.' });
+          painel.setLegenda({ titulo: 'Índice por célula de ≈ 110 m (registros ÷ média)', itens: itensIndice(), rodape: media ? `Média: ${fmt1(media)} registros por célula que teve registro no período, em toda a Grande SP. As células são uma grade regular de ≈ 110 m, não os quarteirões reais. Sem cor = nenhum registro com coordenada. Clique no mapa para ver uma célula.` : 'Sem registros com coordenada neste período.' });
         } else {
           a.quadras.esconder();
           grossa = grossa || M.agruparGrade(grade, meta.grade, 5);
@@ -106,7 +106,7 @@
     const cur = M.agregarGrade(grade, espaciais, J.ini, J.fim, filtro), prev = JA ? M.agregarGrade(grade, espaciais, JA.ini, JA.fim, filtro) : null;
     const folhasMeta = espaciais.map((id) => meta.categorias.folhas.find((f) => f.id === id));
     const tot = folhasMeta.reduce((s, f) => s + f.total, 0), nag = folhasMeta.reduce((s, f) => s + f.naGrade, 0);
-    const notas = [...notasComuns(J), `Usa só boletins com coordenada válida (${tot ? fmt1((nag / tot) * 100) : '0'}% dos registros nas categorias selecionadas). Coordenadas de alguns boletins são aproximadas (ex.: endereço da delegacia), o que concentra registros em poucos quarteirões.`];
+    const notas = [...notasComuns(J), `Usa só boletins com coordenada válida (${tot ? fmt1((nag / tot) * 100) : '0'}% dos registros nas categorias selecionadas). Coordenadas de alguns boletins são aproximadas (ex.: endereço da delegacia), o que concentra registros em poucas células.`];
     if (semCoord.length) notas.push('Crimes sexuais não têm coordenada pública e não aparecem aqui. Use Regiões > Municípios.');
     painel.setIndicadores(montarInfo({ titulo: 'Área visível no mapa', J, cur, prev, taxa: null, taxaMotivo: 'Taxa por 100 mil não se aplica à área visível (sem população compatível). Veja em Regiões > Municípios.', notas }));
   }
@@ -115,9 +115,11 @@
     const a = ativo;
     if (!a || !estado.ligado || estado.modo !== 'quadras' || !ev || !ev.latLng || !painel) return;
     const r = a.quadras.consultar(ev.latLng.lat(), ev.latLng.lng());
-    if (!r) { painel.setCelula('Fora da área de cobertura dos dados (Grande SP).'); return; }
-    if (r.n === 0) { painel.setCelula('Nenhum registro com coordenada neste quarteirão no período. Isso não garante ausência de crime: boletins sem coordenada e crimes não registrados não aparecem.'); return; }
-    painel.setCelula(`${fmt(r.n)} ${r.n === 1 ? 'registro' : 'registros'} (${fmt2(r.razao)}× a média): ${M.INDICE.rotulos[r.classe]}.`);
+    if (!r) return;
+    if (r.cobertura === 'fora') { painel.setCelula('Fora da área coberta pelos dados (Região Metropolitana de São Paulo): sem informação, não significa zero registros.'); return; }
+    if (r.cobertura === 'desconhecida') { painel.setCelula('Cobertura geográfica indisponível nestes dados: não dá para afirmar se a área é coberta.'); return; }
+    if (r.cobertura === 'sem_registro') { painel.setCelula('Área coberta, mas nenhum registro com coordenada nesta célula no período. Não garante ausência de crime: boletins sem coordenada e crimes não registrados não aparecem.'); return; }
+    painel.setCelula(`${fmt(r.n)} ${r.n === 1 ? 'registro' : 'registros'} nesta célula de ≈ 110 m (${fmt2(r.razao)}× a média): ${M.INDICE.rotulos[r.classe]}.`);
   }
 
   function resumoRegioes(fonte, folhas, semCoord, J, JA) {
@@ -179,7 +181,8 @@
         painel = T.criarPainel({ meta, estado, totalMeses: total, grupos: gruposDaUi(), aoMudar: atualizar });
         document.body.appendChild(painel.host);
       }
-      limparErro(); atualizar();
+      try { performance.mark('trilhos:painel'); } catch (e) {} // medição
+      limparErro(); atualizar().then(() => { try { performance.mark('trilhos:primeiro-desenho'); } catch (e) {} });
     } catch (e) {
       if (minha !== gen) return;
       mapaAlvo = null; desmontar(); mostrarErro(e);

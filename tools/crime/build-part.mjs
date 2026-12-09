@@ -1,5 +1,8 @@
 // Agrega UM arquivo anual da SSP-SP: node build-part.mjs <ano>  ->  data/part-<ano>.json
-// Privacidade: só contagens são gravadas. NUM_BO, logradouro e número NUNCA são lidos para a saída.
+// Privacidade: a saída (part-<ano>.json) contém SOMENTE contagens (município, distrito, célula, categoria, mês).
+// Campos pessoais/identificadores: NUM_BO, ANO_BO e NOME_DELEGACIA são LIDOS em memória apenas para a chave de deduplicação
+// (Set por aba, descartado ao fim da aba; nunca gravado). LOGRADOURO e NÚMERO não são lidos. LATITUDE/LONGITUDE são lidas,
+// convertidas em índice de célula/distrito e não gravadas. A deduplicação é por aba: um boletim repetido entre abas não é detectado.
 import fs from 'node:fs';
 import { carregarStrings, lerLinhas } from './xlsx.mjs';
 import { classificar, SEM_COORDENADA } from './classify.mjs';

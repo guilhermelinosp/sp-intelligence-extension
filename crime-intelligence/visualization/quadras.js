@@ -1,10 +1,10 @@
-// Índice por quarteirão: cada célula da grade (≈ 110 m) é pintada em cor sólida conforme a razão entre seus
-// registros e a MÉDIA das células com registro. Overlay em canvas (milhares de células sem criar um polígono por célula).
+// Índice por célula: cada célula da grade regular (0,001° ≈ 110 m; NÃO é quarteirão cadastral) é pintada conforme a razão
+// entre seus registros e a MÉDIA das células com registro. Overlay em canvas (milhares de células sem criar um polígono por célula).
 // Mostra concentração de REGISTROS de boletins com coordenada; não é risco individual nem endereço.
 (function (raiz) {
   'use strict';
   const T = (raiz.TrilhosCrime = raiz.TrilhosCrime || {});
-  const OPACIDADE = 0.45; // translúcido: as ruas do mapa continuam visíveis por baixo; a borda do quarteirão fica nítida
+  const OPACIDADE = 0.45; // translúcido: as ruas do mapa continuam visíveis por baixo; a borda da célula fica nítida
 
   // dados: { grade: {nx, lat0, lon0, passo}, celulas: [{cell, n}], media }
   T.criarQuadras = function criarQuadras(map) {
@@ -32,7 +32,7 @@
         const linIni = Math.max(0, Math.floor((sul - g.lat0) / s)), linFim = Math.floor((norte - g.lat0) / s);
         const yLin = new Map();
         const yDe = (lin) => { let y = yLin.get(lin); if (y === undefined) { y = proj.fromLatLngToDivPixel(new google.maps.LatLng(g.lat0 + lin * s, g.lon0)).y - pNE.y; yLin.set(lin, y); } return y; };
-        // Com zoom suficiente, cada quarteirão ganha uma borda fina (demarcação); longe, só a cor.
+        // Com zoom suficiente, cada célula ganha uma borda fina; longe, só a cor.
         const borda = (g.passo * kx) >= 7;
         ctx.strokeStyle = 'rgba(60,60,60,0.55)'; ctx.lineWidth = 1;
         ctx.globalAlpha = OPACIDADE;
@@ -61,13 +61,16 @@
         if (!ov.getMap()) ov.setMap(map); else ov.draw();
       },
       esconder() { ov.setMap(null); },
-      // Registros da célula que contém o ponto (0 quando não há registro), ou null sem dados/fora da grade.
+      // Situação da célula que contém o ponto. cobertura: 'com_registro' | 'sem_registro' (dentro da área coberta, sem boletim
+      // com coordenada) | 'fora' (fora da Região Metropolitana: sem informação) | 'desconhecida' (dados sem máscara). null sem dados.
       consultar(lat, lng) {
         const d = ov.dados; if (!d) return null;
         const g = d.grade, col = Math.floor((lng - g.lon0) / g.passo), lin = Math.floor((lat - g.lat0) / g.passo);
-        if (col < 0 || col >= g.nx || lin < 0 || lin >= g.ny) return null;
-        const n = d.porCelula.get(lin * g.nx + col) || 0;
-        return { n, razao: d.media > 0 ? n / d.media : null, classe: n > 0 ? M.classeIndice(n, d.media) : -1 };
+        const dentroDoRetangulo = col >= 0 && col < g.nx && lin >= 0 && lin < g.ny;
+        const n = dentroDoRetangulo ? d.porCelula.get(lin * g.nx + col) || 0 : 0;
+        if (n > 0) return { cobertura: 'com_registro', n, razao: d.media > 0 ? n / d.media : null, classe: M.classeIndice(n, d.media) };
+        if (!g.cobertura) return { cobertura: 'desconhecida', n: 0, razao: null, classe: -1 };
+        return { cobertura: dentroDoRetangulo && M.celulaCoberta(g.cobertura, col, lin) ? 'sem_registro' : 'fora', n: 0, razao: null, classe: -1 };
       },
     };
   };

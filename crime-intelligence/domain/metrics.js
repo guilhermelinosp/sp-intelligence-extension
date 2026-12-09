@@ -1,6 +1,7 @@
 // Crime Intelligence, domínio: cálculos puros (sem DOM, sem Google Maps). Funciona na extensão e em Node (testes).
 (function (raiz) {
   'use strict';
+  try { raiz.performance.mark('trilhos:crime-inicio'); } catch (e) {} // medição: início da carga dos scripts de crime (antes de base.js)
 
   // meses = quantidade de meses da janela; "30 dias" = 1 mês (os dados são mensais).
   const PERIODOS = [
@@ -119,6 +120,14 @@
     return { grade: out, meta: { ...gradeMeta, passo: gradeMeta.passo * fator, nx: nx2, ny: ny2 } };
   }
 
+  // A célula (col, lin) está dentro da cobertura geográfica (máscara de tools/crime/cobertura.mjs)? false sem máscara.
+  function celulaCoberta(cob, col, lin) {
+    if (!cob || !cob.linhas) return false;
+    const r = cob.linhas[lin - cob.linIni]; if (!r) return false;
+    for (let i = 0; i + 1 < r.length; i += 2) if (col >= r[i] && col <= r[i + 1]) return true;
+    return false;
+  }
+
   // Índice relativo à média: razão = valor / media. Classes: 0 < 0,5x | 1 0,5-1x | 2 1-2x | 3 2-4x | 4 >= 4x.
   // Sem média válida (>0) ou sem valor, devolve -1 (sem dado): zero registros NÃO é o mesmo que ausência de dado.
   const INDICE = {
@@ -137,7 +146,7 @@
     return n ? s / n : 0;
   }
 
-  const api = { agruparGrade, classeIndice, mediaCelulas, INDICE, PERIODOS, janela, janelaAnterior, somaFaixa, variacaoPercentual, taxaPor100mil, populacaoDoPeriodo, folhasDe, idxDoMes, totalFeicao, agregarGrade, celulaGeo, percentil, quebras, classeDe };
+  const api = { celulaCoberta, agruparGrade, classeIndice, mediaCelulas, INDICE, PERIODOS, janela, janelaAnterior, somaFaixa, variacaoPercentual, taxaPor100mil, populacaoDoPeriodo, folhasDe, idxDoMes, totalFeicao, agregarGrade, celulaGeo, percentil, quebras, classeDe };
   raiz.TrilhosCrime = raiz.TrilhosCrime || {};
   raiz.TrilhosCrime.metrics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
