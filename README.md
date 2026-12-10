@@ -3,7 +3,8 @@
 Extensão de navegador (Firefox, Manifest V3) que acrescenta camadas ao mapa dos portais imobiliários (só camadas: sem painéis, botões nem marcadores próprios dos imóveis, que ficam por conta de cada site). Funciona sobre o mapa dos portais **VivaReal, ZAP Imóveis, QuintoAndar, Imovelweb e Loft** (todos Google Maps) com:
 
 - **Transporte**: linhas de metrô, trem (CPTM) e monotrilho desenhadas, e 195 estações (inclui a Linha 13-Jade) (clique na estação para o raio de 800 m). Traçado: GeoSampa (Prefeitura de SP); estações: OpenStreetMap.
-- **Crime Intelligence**: (secundário) densidade suavizada de registros por célula de ≈ 110 m (classes por percentil da região, em cores translúcidas) com boletins de ocorrência da SSP-SP (2026), fixo e só no mapa: todas as categorias, últimos 90 dias, sempre ligado, sem painel, legenda nem clique. Fonte, metodologia e limitações estão em `crime-intelligence/README.md`. Não há demarcação de bairros: o Google Maps já mostra. Detalhes em [`crime-intelligence/README.md`](crime-intelligence/README.md).
+- **Favelas e Comunidades Urbanas**: polígonos oficiais do IBGE (Censo 2022) dos 39 municípios da Grande SP, em roxo semitransparente, com tooltip nativo (nome e município) e sem painel. É delimitação territorial, não indicador de risco. Fonte, metodologia e limites em [`favelas/README.md`](favelas/README.md).
+- **Crime Intelligence**: (secundário) densidade suavizada de registros por célula de ≈ 110 m (escala logarítmica entre a mediana e o máximo da região, em cores translúcidas) com boletins de ocorrência da SSP-SP (2026), fixo e só no mapa: todas as categorias, últimos 90 dias, sempre ligado, sem painel, legenda nem clique. Fonte, metodologia e limitações estão em `crime-intelligence/README.md`. Não há demarcação de bairros: o Google Maps já mostra. Detalhes em [`crime-intelligence/README.md`](crime-intelligence/README.md).
 
 ## Instalar (Firefox)
 
@@ -20,6 +21,8 @@ A extensão não é assinada, então a instalação temporária some ao fechar o
 | `manifest.json`, `content.js` | extensão; transporte e descoberta do mapa (instância por mapa, reutilizada pelos módulos) |
 | `stations.js`, `lines.js` | dados de transporte (gerados por `tools/`) |
 | `crime-intelligence/` | módulo de criminalidade, dados e testes |
+| `favelas/` | camada de Favelas e Comunidades Urbanas (IBGE): dados, camada e README |
+| `tools/favelas/` | pipeline de ingestão e validação dos dados do IBGE |
 | `tools/` | geração dos dados de transporte (`build*.mjs`) e pipeline de criminalidade (`tools/crime/`) |
 | `docs/`, `AGENTS.md` | auditoria, decisões, histórico por versão e guia para agentes |
 

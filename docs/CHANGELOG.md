@@ -1,5 +1,9 @@
 # CHANGELOG — etapas do projeto (formato para agentes: versão, mudança, motivo, evidência)
 
+## 1.8.0 — 2026-12-09 — Favelas e Comunidades Urbanas
+- Auditoria: polígonos passam a **não clicáveis** (clicáveis engoliam o clique do portal) e o tooltip vem do `mousemove` do mapa; validação topológica (auto-interseções e sobreposições); a simplificação protege os vértices compartilhados (a versão ingênua criava 467 sobreposições); 119 testes.
+- Nova camada `favelas/`: polígonos do IBGE (Censo 2022) dos 39 municípios da Grande SP (2.473 FCUs em 32 municípios), roxo semitransparente, tooltip nativo `nome (município)`, sem painel. Geometria original em `fcu-original.geojson`; simplificada só para desenhar em `fcu.js`. Pipeline `tools/favelas/build.mjs` (valida as 12.348 do Brasil, idempotente). 13 testes novos (111 no total). Detalhes e limites em `favelas/README.md` (D38).
+
 ## 1.7.2 — 2026-12-09 — menos intrusão no site
 - O gancho de captura do mapa passa a envolver só métodos de leitura (`getBounds`, `getZoom`, `getCenter`); `setOptions`, `panTo` e `fitBounds` ficam intactos. Motivo: relato de "Não é possível carregar os anúncios no mapa" no VivaReal. O erro persistiu com a extensão removida, então NÃO era da extensão; a mudança é só redução de risco. Validado na Loft (mapa achado por `hook`).
 - Estações: sem letra (M/T) e sem anel branco; ponto de 10 px na cor da linha. O marcador avançado agora é ancorado pelo próprio ponto (antes o nome embaixo o empurrava para cima, deslocando-o da linha); o nome flutua abaixo. Tooltip continua dizendo Metrô/CPTM.
