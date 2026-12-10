@@ -1,0 +1,164 @@
+{
+ "fonte": "IBGE, API de Localidades: regiões metropolitanas (id 04901, Região Metropolitana de São Paulo)",
+ "url": "https://servicodados.ibge.gov.br/api/v1/localidades/regioes-metropolitanas",
+ "consultadoEm": "2026-12-09",
+ "observacao": "A API repete São Paulo (sub-regiões); aqui há 1 entrada por município.",
+ "municipios": [
+  {
+   "codigo": "3503901",
+   "nome": "Arujá"
+  },
+  {
+   "codigo": "3505708",
+   "nome": "Barueri"
+  },
+  {
+   "codigo": "3506607",
+   "nome": "Biritiba Mirim"
+  },
+  {
+   "codigo": "3509007",
+   "nome": "Caieiras"
+  },
+  {
+   "codigo": "3509205",
+   "nome": "Cajamar"
+  },
+  {
+   "codigo": "3510609",
+   "nome": "Carapicuíba"
+  },
+  {
+   "codigo": "3513009",
+   "nome": "Cotia"
+  },
+  {
+   "codigo": "3513801",
+   "nome": "Diadema"
+  },
+  {
+   "codigo": "3515004",
+   "nome": "Embu das Artes"
+  },
+  {
+   "codigo": "3515103",
+   "nome": "Embu-Guaçu"
+  },
+  {
+   "codigo": "3515707",
+   "nome": "Ferraz de Vasconcelos"
+  },
+  {
+   "codigo": "3516309",
+   "nome": "Francisco Morato"
+  },
+  {
+   "codigo": "3516408",
+   "nome": "Franco da Rocha"
+  },
+  {
+   "codigo": "3518305",
+   "nome": "Guararema"
+  },
+  {
+   "codigo": "3518800",
+   "nome": "Guarulhos"
+  },
+  {
+   "codigo": "3522208",
+   "nome": "Itapecerica da Serra"
+  },
+  {
+   "codigo": "3522505",
+   "nome": "Itapevi"
+  },
+  {
+   "codigo": "3523107",
+   "nome": "Itaquaquecetuba"
+  },
+  {
+   "codigo": "3525003",
+   "nome": "Jandira"
+  },
+  {
+   "codigo": "3526209",
+   "nome": "Juquitiba"
+  },
+  {
+   "codigo": "3528502",
+   "nome": "Mairiporã"
+  },
+  {
+   "codigo": "3529401",
+   "nome": "Mauá"
+  },
+  {
+   "codigo": "3530607",
+   "nome": "Mogi das Cruzes"
+  },
+  {
+   "codigo": "3534401",
+   "nome": "Osasco"
+  },
+  {
+   "codigo": "3539103",
+   "nome": "Pirapora do Bom Jesus"
+  },
+  {
+   "codigo": "3539806",
+   "nome": "Poá"
+  },
+  {
+   "codigo": "3543303",
+   "nome": "Ribeirão Pires"
+  },
+  {
+   "codigo": "3544103",
+   "nome": "Rio Grande da Serra"
+  },
+  {
+   "codigo": "3545001",
+   "nome": "Salesópolis"
+  },
+  {
+   "codigo": "3546801",
+   "nome": "Santa Isabel"
+  },
+  {
+   "codigo": "3547304",
+   "nome": "Santana de Parnaíba"
+  },
+  {
+   "codigo": "3547809",
+   "nome": "Santo André"
+  },
+  {
+   "codigo": "3548708",
+   "nome": "São Bernardo do Campo"
+  },
+  {
+   "codigo": "3548807",
+   "nome": "São Caetano do Sul"
+  },
+  {
+   "codigo": "3549953",
+   "nome": "São Lourenço da Serra"
+  },
+  {
+   "codigo": "3550308",
+   "nome": "São Paulo"
+  },
+  {
+   "codigo": "3552502",
+   "nome": "Suzano"
+  },
+  {
+   "codigo": "3552809",
+   "nome": "Taboão da Serra"
+  },
+  {
+   "codigo": "3556453",
+   "nome": "Vargem Grande Paulista"
+  }
+ ]
+}
