@@ -22,7 +22,9 @@
   function ganchar() {
     if (ganchar.ok || !window.google || !google.maps || !google.maps.Map) return;
     ganchar.ok = true;
-    for (const nome of ['getBounds', 'getZoom', 'getCenter', 'setOptions', 'panTo', 'fitBounds']) {
+    // Só métodos de LEITURA: os que mudam o mapa (setOptions, panTo, fitBounds) ficam intactos, porque os portais os usam na busca por área
+    // e não vamos arriscar o carregamento dos anúncios (erro "Não é possível carregar os anúncios no mapa" no VivaReal). A varredura React cobre o resto.
+    for (const nome of ['getBounds', 'getZoom', 'getCenter']) {
       const orig = google.maps.Map.prototype[nome];
       if (typeof orig !== 'function') continue;
       google.maps.Map.prototype[nome] = function (...a) { capturados.set(this, ++uso); return orig.apply(this, a); };
@@ -77,14 +79,13 @@
 
   function marcadorAvancado(e, inst) {
     const el = document.createElement('div');
-    el.style.cssText = 'display:flex;flex-direction:column;align-items:center;cursor:pointer;pointer-events:auto;';
-    const dot = document.createElement('div');
-    dot.textContent = e.m;
-    dot.style.cssText = `width:18px;height:18px;border-radius:50%;background:${e.c};color:${e.c === '#FFD400' ? '#111' : '#fff'};font:700 10px/16px system-ui;text-align:center;border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6);`;
+    // O marcador avançado ancora a BASE do conteúdo na coordenada: o ponto é o próprio conteúdo (10 px) e desce 50% para ficar CENTRADO
+    // na estação; o nome flutua abaixo (absoluto) e não desloca o ponto.
+    el.style.cssText = `position:relative;width:10px;height:10px;border-radius:50%;background:${e.c};transform:translateY(50%);cursor:pointer;pointer-events:auto;`;
     const label = document.createElement('div');
     label.textContent = e.n;
-    label.style.cssText = 'font:600 11px system-ui;color:#111;white-space:nowrap;margin-top:1px;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;';
-    el.append(dot, label);
+    label.style.cssText = 'position:absolute;top:100%;left:50%;transform:translateX(-50%);font:600 11px system-ui;color:#111;white-space:nowrap;margin-top:1px;pointer-events:none;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;';
+    el.append(label);
     const mk = new inst.adv.AdvancedMarkerElement({ position: { lat: e.la, lng: e.lo }, content: el, zIndex: 50, title: titulo(e) });
     return {
       show: (on) => { mk.map = on ? inst.map : null; },
@@ -96,7 +97,7 @@
   function marcadorLegado(e, inst) {
     const mk = new google.maps.Marker({
       position: { lat: e.la, lng: e.lo }, title: titulo(e), zIndex: 50, optimized: false,
-      icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: e.c, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2.5, labelOrigin: new google.maps.Point(0, 2.6) },
+      icon: { path: google.maps.SymbolPath.CIRCLE, scale: 5, fillColor: e.c, fillOpacity: 1, strokeWeight: 0, labelOrigin: new google.maps.Point(0, 1.6) },
     });
     const lbl = { text: e.n, color: '#111', fontSize: '11px', fontWeight: '600' };
     return {

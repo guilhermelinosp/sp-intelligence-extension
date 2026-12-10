@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Trilhos SP",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Mostra, nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft, as linhas e estações de metrô e trem e a camada Crime Intelligence (SSP-SP, 2026, últimos 90 dias: densidade de registros). Só camadas no mapa; os pontos dos imóveis ficam por conta de cada site.",
   "browser_specific_settings": {
     "gecko": {

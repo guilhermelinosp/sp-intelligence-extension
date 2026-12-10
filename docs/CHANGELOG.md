@@ -1,5 +1,9 @@
 # CHANGELOG — etapas do projeto (formato para agentes: versão, mudança, motivo, evidência)
 
+## 1.7.2 — 2026-12-09 — menos intrusão no site
+- O gancho de captura do mapa passa a envolver só métodos de leitura (`getBounds`, `getZoom`, `getCenter`); `setOptions`, `panTo` e `fitBounds` ficam intactos. Motivo: relato de "Não é possível carregar os anúncios no mapa" no VivaReal. O erro persistiu com a extensão removida, então NÃO era da extensão; a mudança é só redução de risco. Validado na Loft (mapa achado por `hook`).
+- Estações: sem letra (M/T) e sem anel branco; ponto de 10 px na cor da linha. O marcador avançado agora é ancorado pelo próprio ponto (antes o nome embaixo o empurrava para cima, deslocando-o da linha); o nome flutua abaixo. Tooltip continua dizendo Metrô/CPTM.
+
 ## 1.7.1 — 2026-12-09 — sem camada de imóveis
 - Crime: o centro estava todo vinho porque o 1% mais denso da Grande SP é o próprio centro (46% das células do recorte Sé/República). Escala trocada de percentis para LOG (mediana..máximo, 5 faixas), teto por célula do p99 para o p99,9 e vinho `#7f0000` (menos arroxeado). Recorte do centro: 15% vinho, 35% vermelho, 35% laranja. O peso de dano não era a causa: contagem simples, dano e raiz do dano dão o mesmo retrato na mesma escala.
 - Crime: registros ponderados por dano (pena mínima do CP / furto = 1; roubo 4, homicídio doloso 6, latrocínio 20, lesão 0,25...); `agregarGrade` aceita `pesos`; a consulta de célula continua em registros. `sensibilidade.mjs` compara ponderado x contagem e mostra que categorias formam o dano.
