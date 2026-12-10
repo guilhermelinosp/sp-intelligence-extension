@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Trilhos SP",
-  "version": "1.7.2",
-  "description": "Mostra, nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft, as linhas e estações de metrô e trem e a camada Crime Intelligence (SSP-SP, 2026, últimos 90 dias: densidade de registros). Só camadas no mapa; os pontos dos imóveis ficam por conta de cada site.",
+  "version": "1.8.0",
+  "description": "Mostra, nos mapas do VivaReal, ZAP, QuintoAndar, Imovelweb e Loft, as linhas e estações de metrô e trem e a camada Crime Intelligence (SSP-SP, 2026, últimos 90 dias: densidade de registros). Favelas e Comunidades Urbanas (IBGE, Censo 2022, Grande SP). Só camadas no mapa; os pontos dos imóveis ficam por conta de cada site.",
   "browser_specific_settings": {
     "gecko": {
       "id": "trilhos-sp@local",
@@ -27,7 +27,9 @@
         "crime-intelligence/data/base.js",
         "crime-intelligence/data-loader.js",
         "crime-intelligence/visualization/quadras.js",
-        "crime-intelligence/visualization/layer.js"
+        "crime-intelligence/visualization/layer.js",
+        "favelas/data/fcu.js",
+        "favelas/layer.js"
       ],
       "run_at": "document_idle",
       "world": "MAIN"
